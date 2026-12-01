@@ -55,6 +55,10 @@ git clone https://github.com/Dennis-Brandl/TrajectoryPro-Public.git
   other runtime workflows through Mission Broker, with sample SCRIPT steps that combine and split
   Value Property lists.
 
+## Contact
+
+Questions about TrajectoryPro: [TrajectoryPro.Mission.Suite@gmail.com](mailto:TrajectoryPro.Mission.Suite@gmail.com)
+
 ## License
 
 [Apache 2.0](LICENSE) &copy; 2026 Dennis L. Brandl.

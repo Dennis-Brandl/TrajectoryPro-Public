@@ -21,6 +21,7 @@ import type {
 } from './export-types'
 import type { ParameterSpec } from '@/types/nodes'
 import { withCanonicalCatchOutputs } from '@/lib/catch-outputs'
+import { categoryField } from '@/lib/resourceCategories'
 
 // =============================================================================
 // Parameter Extractors
@@ -165,6 +166,7 @@ export function extractWorkflowResourceSpecs(
         resourceType: string
         count: number
         description?: string
+        category?: string
         names?: string[]
       }>
     | undefined
@@ -193,6 +195,7 @@ export function extractWorkflowResourceSpecs(
     scope: 'workflow' as const,
     use_limit: res.count > 1 ? res.count : undefined,
     description: res.description,
+    ...categoryField(res.category),
     ...(res.names && res.names.length > 0 ? { names: res.names } : {}),
   }))
 }

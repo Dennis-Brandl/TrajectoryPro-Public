@@ -689,7 +689,7 @@ Once loaded, these are the work center's **shared state**: every runtime workflo
 | Column         | Contents                                                                                                                                                                                                                |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Name**       | The resource. In a run's view a badge shows its scope: _workflow_ (this run only) or _environment_ (shared)                                                                                                             |
-| **Type**       | See the type table below                                                                                                                                                                                                |
+| **Type**       | See the type table below. Under it, **Category:** shows the resource's category from Mission Designer when one is set (for example _Equipment (Role)_) |
 | **State**      | The current state. **over-committed** means more is in use than the capacity allows; **ledger mismatch** means the holder records claim more than the counters show                                                        |
 | **Held by**    | A chip for each holding run (runtime ID, amount, held name, step); click one to open that run. **unaccounted n** means units in use with no run recorded as the holder                                                        |
 | **Waiting**    | The runs queued for the resource, in order                                                                                                                                                                              |
@@ -697,6 +697,8 @@ Once loaded, these are the work center's **shared state**: every runtime workflo
 | **Actions**    | See below                                                                                                                                                                                                               |
 
 ![Env Resources tab: the resource table and value properties](/help-images/14-shared-state.png)
+
+**Category.** A resource's category is set in Mission Designer, for example _Equipment (Role)_, _Personnel_ or _Physical Asset_. It describes what kind of thing the resource is and will later fill in the equipment, personnel and physical asset specifications of ISA-95 work masters. Loading an environment sets it, and loading a newer version updates it the same way it updates the resource's description. If two environments give the same resource different categories, the load shows the same conflict warning as for a different description. Commander does not change the category.
 
 | Type                                   | Mission Designer name |
 | -------------------------------------- | --------------------- |
@@ -927,6 +929,15 @@ A Master Schedule holds a **start list**, and each workflow in it can have a **c
 
 Click **Add chained workflow** on any item to chain a workflow under it.
 
+#### Offset and Delay
+
+Every workflow in a Master Schedule can wait before it starts. Type a whole number and choose **seconds**, **minutes** or **hours**. Leave the box empty for no wait. One wait can be up to 24 hours.
+
+- **Offset**, on the start list: how long after the workflow above it starts. For the first workflow, it is how long after the scheduled time. With Offsets of 0, 2 minutes and 2 minutes, a schedule at 10:00 starts the three workflows at 10:00, 10:02 and 10:04. Offsets follow the plan: a workflow that is disabled or fails to start still keeps its place in the timing. Whether a waiting workflow is disabled is checked at its start time, so you can disable or re-enable it while it waits.
+- **Delay**, on a chained workflow: how long after the workflow above it ends. A Delay of 25 seconds starts the chained workflow 25 seconds after its parent ends.
+
+While a workflow waits, the schedule's occurrence list shows it as **Waiting** with the time it starts. The scheduler checks every few seconds, so a start can be up to about 5 seconds after that time. A schedule that runs once stays on until every waiting workflow has started.
+
 ![The editor, with a chain](/help-images/18-schedule-editor.png)
 
 ### Endings and Triggers
@@ -1001,9 +1012,9 @@ The **Schedules** button on the icon rail shows every work center with the Runti
 
 These act on the schedule. They never touch runs that are already going.
 
-- **Pause** stops anything new from starting: the next scheduled times, and also chained workflows from runs that are still going. Start times that pass while paused count as missed. Chained workflows from runs that end while paused wait.
+- **Pause** stops anything new from starting: the next scheduled times, workflows waiting out an Offset or Delay, and also chained workflows from runs that are still going. Start times that pass while paused count as missed. Chained workflows from runs that end while paused wait, and so do workflows that were waiting out an Offset or Delay.
 - **Resume** opens the Resume dialog (below) if anything was missed or is waiting.
-- **Cancel** asks for confirmation and a reason. It prevents the next start and every chain that has not started. Runs already going continue. Cancel cannot be undone: enable the Master again to start a new Runtime Schedule.
+- **Cancel** asks for confirmation and a reason. It prevents the next start, every chain that has not started, and every workflow still waiting out an Offset or Delay. Runs already going continue. Cancel cannot be undone: enable the Master again to start a new Runtime Schedule.
 
 - **Remove** appears once a Runtime Schedule is **Finished** or **Cancelled**, and takes it off the list after you confirm. It is refused while a run it started is still going. The History records of its runs stay, and so does the audit log. The list does not show it again, and its label is not used again.
 
@@ -1023,7 +1034,7 @@ The dialog title names the schedule and says who paused it and how long ago. It 
 
 With exactly one missed start, the choices are **Start it** and **Skip it**. With none, Resume happens at once.
 
-**Chains waiting from runs that ended while paused** lists each chained workflow that was held back, with the run that triggered it and how it ended. They are ticked by default because each belongs to a run that really ended. Untick one to skip it.
+**Workflows held while paused** lists each chained workflow that was held back, with the run that triggered it and how it ended, and each workflow that was waiting out an Offset or Delay when you paused. They are ticked by default. Untick one to skip it. A ticked one that was waiting out an Offset or Delay keeps its planned start time, or starts at once if that time has passed.
 
 When you click **Resume**, held chains start first, oldest first, then the missed starts, oldest first, and then new start times as they come due. The schedule is Active straight away, but the runs start over the next few seconds, a batch at a time.
 

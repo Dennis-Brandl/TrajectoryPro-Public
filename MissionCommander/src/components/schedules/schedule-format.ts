@@ -55,6 +55,23 @@ export function agoText(fromIso: string, now: number = Date.now()): string {
   return unit(mins, 'minute');
 }
 
+/** "2 minutes", "25 seconds", "1 hour 30 minutes": an Offset or Delay in words. */
+export function waitText(seconds: number): string {
+  const unit = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = seconds % 60;
+  const out = [h > 0 ? unit(h, 'hour') : '', m > 0 ? unit(m, 'minute') : '', s > 0 ? unit(s, 'second') : ''].filter(Boolean);
+  return out.length > 0 ? out.join(' ') : '0 seconds';
+}
+
+/** "Mon Nov 9, 09:02:25" in the Runtime Schedule's zone: when a waiting workflow starts. A wait can
+ *  run past midnight, so the date is always shown. */
+export function formatDueInZone(iso: string, timeZone: string): string {
+  const p = parts(iso, timeZone, { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  return `${p.weekday} ${p.month} ${p.day}, ${p.hour}:${p.minute}:${p.second}`;
+}
+
 export const STATUS_LABEL: Record<RuntimeScheduleStatus, string> = {
   active: 'Active', paused: 'Paused', cancelled: 'Cancelled', finished: 'Finished',
 };

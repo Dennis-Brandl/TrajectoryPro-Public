@@ -577,11 +577,12 @@ Required: `name`. Addressed in expressions and `target` references as `Name.Entr
   "scope":         "workflow",
   "use_limit":     2,
   "description":   "Shared printer",
+  "category":      "Device",
   "names":         ["HP-001", "HP-002"]
 }
 ```
 
-Required: `name`, `resource_type`. `scope ∈ {"workflow", "environment"}` (Mission Designer writes it). `use_limit` is written only when the count is above 1. `resource_type` ∈ exactly one of:
+Required: `name`, `resource_type`. `scope ∈ {"workflow", "environment"}` (Mission Designer writes it). `use_limit` is written only when the count is above 1. `category` is optional free text (at most 50 characters; Mission Designer suggests Equipment (Role), Physical Asset, Database, Location, Person, Personnel, Unit, Machine, Device, Storage Unit, Line), written only when set. The engine ignores it; Mission Commander stores and shows it for environment resources, and it is meant as the ISA-95 Work Master equipment / personnel / physical asset hint. `resource_type` ∈ exactly one of:
 
 | Value | Purpose | Required extras |
 |-------|---------|-----------------|

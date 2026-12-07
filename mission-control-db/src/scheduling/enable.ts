@@ -243,6 +243,7 @@ async function insertNodes(tx: Db, runtimeId: string, nodes: FrozenNode[], paren
     const [row] = await tx.insert(runtimeScheduleItem).values({
       runtimeScheduleId: runtimeId, parentItemId: parent, position,
       triggerOn: n.input.triggerOn ?? null, params: n.params,
+      startWaitSeconds: (parent === null ? n.input.offsetSeconds : n.input.delaySeconds) ?? 0,
       workflowId: wf.id, specJsonb: wf.spec,
       masterName: wf.name, masterOid: wf.oid, masterVersion: wf.version, masterState: wf.state,
     }).returning({ id: runtimeScheduleItem.id });

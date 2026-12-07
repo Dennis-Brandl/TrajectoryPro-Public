@@ -58,6 +58,8 @@ export type RuntimeItemView = {
   masterVersion: string;
   masterState: string;
   triggerOn: string[] | null;
+  /** A start-list item's Offset or a chained item's Delay, in seconds; 0 for none. */
+  startWaitSeconds: number;
   params: Record<string, ValueSource>;
   disabled: boolean;
   disabledAt: Date | null;
@@ -90,6 +92,8 @@ export type OccurrenceRunView = {
   status: ScheduleItemRunStatus;
   finalState: string | null;
   detail: string | null;
+  /** When a `waiting` run starts. */
+  dueAt: Date | null;
   acknowledgedAt: Date | null;
   /** The run's own record to open: the live Runtime Workflow while it exists, else its history row. */
   open: { kind: 'live' | 'history'; id: string } | null;
@@ -199,6 +203,7 @@ export async function getRuntimeSchedule(db: Db, id: string): Promise<RuntimeSch
   const items = await db.select({
     id: runtimeScheduleItem.id, parentItemId: runtimeScheduleItem.parentItemId, position: runtimeScheduleItem.position,
     triggerOn: runtimeScheduleItem.triggerOn, params: runtimeScheduleItem.params,
+    startWaitSeconds: runtimeScheduleItem.startWaitSeconds,
     workflowId: runtimeScheduleItem.workflowId, masterName: runtimeScheduleItem.masterName,
     masterOid: runtimeScheduleItem.masterOid, masterVersion: runtimeScheduleItem.masterVersion,
     masterState: runtimeScheduleItem.masterState, disabled: runtimeScheduleItem.disabled,
@@ -231,6 +236,7 @@ export async function getRuntimeSchedule(db: Db, id: string): Promise<RuntimeSch
     (byParent.get(parent) ?? []).sort((a, b) => a.position - b.position).map((i) => ({
       id: i.id, workflowId: i.workflowId, masterName: i.masterName, masterOid: i.masterOid,
       masterVersion: i.masterVersion, masterState: i.masterState, triggerOn: i.triggerOn,
+      startWaitSeconds: i.startWaitSeconds,
       params: (i.params ?? {}) as Record<string, ValueSource>, disabled: i.disabled, disabledAt: i.disabledAt,
       newerVersionAvailable: newer.get(i.id) ?? false, children: build(i.id),
     }));
@@ -256,6 +262,7 @@ export async function listOccurrences(
     itemName: runtimeScheduleItem.masterName,
     parentRunId: scheduleItemRun.parentRunId, runtimeLabel: scheduleItemRun.runtimeLabel,
     status: scheduleItemRun.status, finalState: scheduleItemRun.finalState, detail: scheduleItemRun.detail,
+    dueAt: scheduleItemRun.dueAt,
     acknowledgedAt: scheduleItemRun.acknowledgedAt, workflowInstanceId: scheduleItemRun.workflowInstanceId,
   }).from(scheduleItemRun)
     .leftJoin(runtimeScheduleItem, eq(runtimeScheduleItem.id, scheduleItemRun.itemId))

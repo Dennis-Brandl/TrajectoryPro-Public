@@ -88,6 +88,7 @@ function buildView(row: MasterSchedule, items: MasterScheduleItem[], names: Map<
         workflow: it.workflowVersion === null ? { name: it.workflowName } : { name: it.workflowName, version: it.workflowVersion },
       };
       if (it.triggerOn !== null) out.triggerOn = it.triggerOn;
+      if (it.startWaitSeconds > 0) out[it.parentItemId === null ? 'offsetSeconds' : 'delaySeconds'] = it.startWaitSeconds;
       if (it.params !== null) out.params = it.params as Record<string, ValueSource>;
       const chain = build(it.id);
       if (chain.length > 0) out.chain = chain;
@@ -128,6 +129,7 @@ async function insertItems(tx: Db, masterId: string, list: ScheduleItemInput[], 
       workflowName: it.workflow.name,
       workflowVersion: it.workflow.version ?? null,
       triggerOn: it.triggerOn ?? null,
+      startWaitSeconds: (parent === null ? it.offsetSeconds : it.delaySeconds) ?? 0,
       params: it.params ?? null,
     }).returning({ id: masterScheduleItem.id });
     if (it.chain?.length) await insertItems(tx, masterId, it.chain, row!.id);

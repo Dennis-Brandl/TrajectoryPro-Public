@@ -21,7 +21,7 @@
 // taken here with SKIP LOCKED: a control in progress makes this wait for the next tick, and neither
 // side ever waits on the other in a circle.
 
-import { and, asc, eq, gte, isNotNull, lte, notExists, notInArray, sql } from 'drizzle-orm';
+import { and, asc, eq, gte, isNotNull, lte, notExists, notInArray, or, sql } from 'drizzle-orm';
 import type { PgDatabase } from 'drizzle-orm/pg-core';
 import type { Schema } from '../db/client.js';
 import {
@@ -31,7 +31,7 @@ import {
 import { pgViolates } from '../dao/errors.js';
 import { chainContext, startChainItem } from './chain.js';
 import { appendScheduleEvent } from './events.js';
-import { SLOT_ALREADY_RECORDED, SYSTEM, fireOneSlot, lockItemWorkflows, logOnce, reasonOf } from './fire.js';
+import { SLOT_ALREADY_RECORDED, SYSTEM, fireOneSlot, lockItemWorkflows, logOnce, reasonOf, startScheduleItem } from './fire.js';
 import { nextOccurrence, slotsBetween, type Recurrence, type Slot } from './recurrence.js';
 
 type Db = PgDatabase<any, Schema>;
@@ -53,7 +53,10 @@ export async function recordedSlotTimes(db: Db, runtimeId: string, from: Date, t
   return new Set(rows.map((r) => r.at.getTime()));
 }
 
-/** Starts one chain the Resume asked for. The caller holds its run row and the Runtime's. */
+/**
+ * Starts one row the Resume asked for, or one whose Offset or Delay has run out. The caller holds
+ * its run row and the Runtime's. A start-list row (no parent run) starts as its slot's items do.
+ */
 async function startRequestedChain(
   tx: Db, run: ScheduleItemRun, occurrence: ScheduleOccurrence, runtime: RuntimeSchedule,
 ): Promise<void> {
@@ -62,6 +65,15 @@ async function startRequestedChain(
   // §7.2: a disabled item does not start, whenever it was disabled.
   if (item!.disabled) {
     await tx.update(scheduleItemRun).set({ status: 'skipped_disabled' }).where(eq(scheduleItemRun.id, run.id));
+    return;
+  }
+  if (!run.parentRunId) {
+    await lockItemWorkflows(tx, item!.workflowId ? [item!.workflowId] : []);
+    await startScheduleItem(tx, {
+      occurrenceId: run.occurrenceId, item: item!, existingRunId: run.id,
+      label: `${runtime.label} / occurrence ${occurrence.number}`,
+      values: { slot: { at: occurrence.scheduledAt, number: occurrence.number }, zone: runtime.timeZone, trigger: null },
+    });
     return;
   }
   const [parent] = run.parentRunId
@@ -77,11 +89,11 @@ async function startRequestedChain(
 }
 
 /**
- * The `start_requested` rows, oldest first, at most 50 per call. One whose Runtime is busy or no
+ * The `start_requested` rows and the `waiting` rows now due, oldest first, at most 50 per call. One whose Runtime is busy or no
  * longer active stays as it is for the next Resume, Pause or Cancel to settle. One that throws
  * stays too, is logged, and is tried again on the next tick. Returns the chains settled.
  */
-async function startRequestedChains(db: Db): Promise<number> {
+async function startRequestedChains(db: Db, now: Date): Promise<number> {
   const passedRuns: string[] = [];
   const passedRuntimes: string[] = [];
   let settled = 0;
@@ -95,7 +107,10 @@ async function startRequestedChains(db: Db): Promise<number> {
           .innerJoin(scheduleOccurrence, eq(scheduleOccurrence.id, scheduleItemRun.occurrenceId))
           .innerJoin(runtimeScheduleItem, eq(runtimeScheduleItem.id, scheduleItemRun.itemId))
           .where(and(
-            eq(scheduleItemRun.status, 'start_requested'),
+            or(
+              eq(scheduleItemRun.status, 'start_requested'),
+              and(eq(scheduleItemRun.status, 'waiting'), lte(scheduleItemRun.dueAt, now)),
+            ),
             passedRuns.length ? notInArray(scheduleItemRun.id, passedRuns) : undefined,
             passedRuntimes.length ? notInArray(scheduleOccurrence.runtimeScheduleId, passedRuntimes) : undefined,
           ))
@@ -180,7 +195,7 @@ async function skipRecordedSlot(db: Db, seen: RuntimeSchedule, slot: Slot): Prom
  * until its chains have all started (§7.3). A Runtime that throws is logged, and does not use up
  * the 20. Returns the slots fired.
  */
-async function fireCatchupSlots(db: Db): Promise<number> {
+async function fireCatchupSlots(db: Db, now: Date): Promise<number> {
   const tried: string[] = [];
   let fired = 0;
   for (let attempts = 0; fired < MAX_SLOTS_PER_CALL && attempts < MAX_ATTEMPTS_PER_CALL; attempts++) {
@@ -211,7 +226,7 @@ async function fireCatchupSlots(db: Db): Promise<number> {
           return 'cleared';
         }
         seen.slot = slot;
-        await fireOneSlot(tx, row, slot, 'resume');
+        await fireOneSlot(tx, row, slot, 'resume', now);
         await moveCursorPast(tx, row, slot);
         return 'fired';
       });
@@ -236,8 +251,8 @@ async function fireCatchupSlots(db: Db): Promise<number> {
 }
 
 /** One tick's share of the Resume decisions. Returns the chains settled plus the slots fired. */
-export async function runCatchup(db: Db, _now: Date): Promise<number> {
-  const chains = await startRequestedChains(db);
-  const slots = await fireCatchupSlots(db);
+export async function runCatchup(db: Db, now: Date): Promise<number> {
+  const chains = await startRequestedChains(db, now);
+  const slots = await fireCatchupSlots(db, now);
   return chains + slots;
 }

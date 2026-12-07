@@ -658,6 +658,7 @@ from the work-center registry table, populated outside the engine). [src: Missio
 | `use_limit` | number | required > 0 for the two pool-limit types (workflow-level resources only) | Capacity. [src: MissionEngine/src/spec/validator.ts:682-687] |
 | `names` | string[] | required non-empty for `named pool` (workflow-level resources only) | Slot names. [src: MissionEngine/src/spec/validator.ts:676-681] |
 | `description` | string | no | Not read. |
+| `category` | string | no | Not read. Optional free-text Category (e.g. `Equipment (Role)`), an ISA-95 Work Master hint stored by Mission Commander (a non-string or over-50-character value is stored as none). The schema does not type-check it, so a bad value never fails validation. [src: workflow-schema.json ResourcePropertySpecification] |
 
 The `use_limit` / `names` shape rules (`INVALID_RESOURCE_SPEC`) run only on the
 `resource_property_specifications` of the root and of every child workflow, NOT on an embedded

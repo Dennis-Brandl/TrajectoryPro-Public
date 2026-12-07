@@ -578,3 +578,63 @@ test('a winning type change takes the Designer definition, clears the Commander 
     expect(row.capacitySetBy).toBeNull();
   } finally { await close(); }
 });
+
+// Spec 2026-12-06: a resource's optional Category travels like its description.
+const loadOnce = async (db: any, wcId: string, spec: unknown, o: { oid?: string; name?: string; version?: string; state?: string } = {}) => {
+  const env = await makeEnv(db, { wcId, oid: o.oid, name: o.name, version: o.version, state: o.state ?? 'Effective', spec });
+  return materializeEnvironmentRegistry(db, {
+    workCenterId: wcId, envSpecId: env.id, envSpecName: o.name ?? 'DemoLine',
+    version: o.version ?? '1.0.0', state: o.state ?? 'Effective', downloadedAt: new Date('2026-08-01'), specJsonb: spec,
+  });
+};
+
+test('a first load stores the resource category trimmed', async () => {
+  const { db, close } = await makeTestDb();
+  try {
+    const [wc] = await db.insert(workCenter).values({ name: 'Line 1' }).returning();
+    await loadOnce(db, wc.id, printerSpec({ category: ' Equipment (Role) ' }));
+    const [row] = await db.select().from(wcResource);
+    expect(row.category).toBe('Equipment (Role)');
+  } finally { await close(); }
+});
+
+test('a bad category (non-string, blank, over 50) is stored as NULL', async () => {
+  const { db, close } = await makeTestDb();
+  try {
+    const [wc] = await db.insert(workCenter).values({ name: 'Line 1' }).returning();
+    const spec = { resource_property_specifications: [
+      { name: 'A', resource_type: 'binary exclusive use', category: 7 },
+      { name: 'B', resource_type: 'binary exclusive use', category: '   ' },
+      { name: 'C', resource_type: 'binary exclusive use', category: 'x'.repeat(51) },
+    ] };
+    await loadOnce(db, wc.id, spec);
+    const rows = await db.select().from(wcResource);
+    expect(rows).toHaveLength(3);
+    for (const r of rows) expect(r.category).toBeNull();
+  } finally { await close(); }
+});
+
+test('a newer version with only the category changed updates it', async () => {
+  const { db, close } = await makeTestDb();
+  try {
+    const [wc] = await db.insert(workCenter).values({ name: 'Line 1' }).returning();
+    await loadOnce(db, wc.id, printerSpec({ category: 'Device' }), { oid: 'env-a', name: 'EnvA' });
+    await loadOnce(db, wc.id, printerSpec({ category: 'Machine' }), { oid: 'env-a', name: 'EnvA', version: '2.0.0' });
+    const [row] = await db.select().from(wcResource);
+    expect(row.category).toBe('Machine');
+  } finally { await close(); }
+});
+
+test('a conflicting redeclaration that differs only in category warns', async () => {
+  const { db, close } = await makeTestDb();
+  try {
+    const [wc] = await db.insert(workCenter).values({ name: 'Line 1' }).returning();
+    await loadOnce(db, wc.id, printerSpec({ category: 'Device' }), { oid: 'env-a', name: 'EnvA', state: 'Draft' });
+    const { warnings } = await loadOnce(db, wc.id, printerSpec({ category: 'Machine' }), { oid: 'env-b', name: 'EnvB' });
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain('Category "Machine"');
+    expect(warnings[0]).toContain('Category "Device"');
+    const [row] = await db.select().from(wcResource);
+    expect(row.category).toBe('Machine');
+  } finally { await close(); }
+});

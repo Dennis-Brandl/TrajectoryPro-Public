@@ -441,7 +441,7 @@ describe.skipIf(!url)('workflow scheduling: real Postgres', () => {
       const s = await scene();
       const id = await s.enable(BLEND_ONLY);
       const row = await rowOf(id);
-      const fire = () => db.transaction((tx) => fireOneSlot(tx as any, row, { at: hour(1), number: 1 }, 'on_time'));
+      const fire = () => db.transaction((tx) => fireOneSlot(tx as any, row, { at: hour(1), number: 1 }, 'on_time', new Date()));
 
       const results = await Promise.allSettled([fire(), fire()]);
 

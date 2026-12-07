@@ -253,7 +253,7 @@ import type { ResourceSummary, ResourceProvenance, WcWaiterKind, WorkflowResourc
 export type SharedResourceHolder = { id: number; instanceId: string; runtimeNumber: number; runtimeLabel: string; masterName: string; stepOid: string; stepName: string | null; amount: number; heldName: string | null; acquiredAt: string };
 export type SharedResourceWaiter = { id: number; instanceId: string; runtimeNumber: number; runtimeLabel: string; masterName: string; stepOid: string; stepName: string | null; kind: WcWaiterKind; amount: number | null; granted: boolean; enqueuedAt: string };
 export type SharedResourceView = {
-  workCenterId: string; name: string; resourceType: string; description: string | null;
+  workCenterId: string; name: string; resourceType: string; description: string | null; category: string | null;
   useLimit: number | null; poolNames: string[]; availableNames: string[]; inUse: number;
   summary: ResourceSummary; unaccounted: number | null; ledgerMismatch: boolean; overCommitted: boolean;
   holders: SharedResourceHolder[]; waiters: SharedResourceWaiter[];

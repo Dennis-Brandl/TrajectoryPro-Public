@@ -250,6 +250,7 @@
                   "description": "Optional limit for shared or countable resources."
                 },
                 "description": { "type": "string" },
+                "category": { "description": "Optional free-text Category (spec 2026-12-06). Not type-checked: a non-string value is ignored, never rejected." },
                 "names": {
                   "type": "array",
                   "description": "Named identifiers for named pool resources.",

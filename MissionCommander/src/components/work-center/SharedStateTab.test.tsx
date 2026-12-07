@@ -25,7 +25,7 @@ import { SharedStateTab } from './SharedStateTab';
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const ORPHAN: SharedResourceView = {
-  workCenterId: 'w1', name: 'Orphan', resourceType: 'named pool', description: null,
+  workCenterId: 'w1', name: 'Orphan', resourceType: 'named pool', description: null, category: null,
   useLimit: null, poolNames: ['A'], availableNames: ['A'], inUse: 0,
   summary: { total: 1, inUse: 0, available: 1, queued: 0, state: '1 available, 0 in use' },
   unaccounted: 0, ledgerMismatch: false, overCommitted: false, holders: [], waiters: [],

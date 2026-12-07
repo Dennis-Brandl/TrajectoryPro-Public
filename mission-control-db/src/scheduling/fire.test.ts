@@ -515,7 +515,7 @@ test('fireOneSlot records the given origin and leaves next_fire_at to the caller
     const id = await enable();
     const row = await rowOf(id);
     await db.transaction(async (tx) => {
-      await fireOneSlot(tx as any, row, { at: at('08:00', '08'), number: 8 }, 'resume');
+      await fireOneSlot(tx as any, row, { at: at('08:00', '08'), number: 8 }, 'resume', new Date());
     });
     const occ = await occurrences(id);
     expect(occ.map((o) => [o.number, o.origin])).toEqual([[8, 'resume']]);

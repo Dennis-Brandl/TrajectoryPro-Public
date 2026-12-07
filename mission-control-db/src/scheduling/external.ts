@@ -161,6 +161,8 @@ export type ExternalRunView = {
   /** How the run ended: completed, stopped, aborted, errored. Null until it has ended. */
   ending: string | null;
   finishedAt: Date | null;
+  /** When a `waiting` run starts; null otherwise. */
+  dueAt: Date | null;
   detail: string | null;
   acknowledgedAt: Date | null;
   /** Only on a run that has ended. */
@@ -193,7 +195,7 @@ export async function listOccurrencesWithEndings(
         const view: ExternalRunView = {
           id: r.id, itemId: r.itemId, workflowName: r.itemName, parentRunId: r.parentRunId,
           runtimeLabel: r.runtimeLabel, status: r.status, ending: r.finalState, finishedAt: extra?.finishedAt ?? null,
-          detail: r.detail, acknowledgedAt: r.acknowledgedAt,
+          dueAt: r.status === 'waiting' ? r.dueAt : null, detail: r.detail, acknowledgedAt: r.acknowledgedAt,
         };
         if (r.status === 'finished') {
           view.outputs = (extra?.triggerValues as { outputs?: Record<string, string> } | null)?.outputs ?? {};

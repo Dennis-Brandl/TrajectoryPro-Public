@@ -14,6 +14,7 @@
 import { StateTag } from '@mission/ui';
 import { Button } from '@/components/ui/button';
 import type { RuntimeScheduleItemView } from '@/lib/api/types';
+import { waitText } from './schedule-format';
 
 /** The frozen start list and its chains as an indented list. Disable stays in force across
  *  occurrences until re-enabled (spec §7.2). */
@@ -37,6 +38,9 @@ export function ScheduleItemTree({ items, canControl, busyId, onToggle }: {
         <span className="text-muted-foreground">v{it.masterVersion}</span>
         <StateTag state={it.masterState} />
         {it.triggerOn && <span className="text-xs text-muted-foreground">after {it.triggerOn.join(' or ')}</span>}
+        {it.startWaitSeconds > 0 && (
+          <span className="text-xs text-muted-foreground">{depth === 0 ? 'Offset' : 'Delay'} {waitText(it.startWaitSeconds)}</span>
+        )}
         {it.newerVersionAvailable && (
           <span className="rounded bg-status-info-bg px-1.5 py-0.5 text-[11px] text-status-info-fg">newer version available</span>
         )}

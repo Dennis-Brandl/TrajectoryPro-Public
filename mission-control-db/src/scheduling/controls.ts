@@ -19,7 +19,7 @@
 // transactions. Under that lock a control must not touch a `started` item run: chain.ts locks an
 // item run and then the Runtime, so the reverse order here would deadlock.
 
-import { and, asc, desc, eq, gte, inArray, isNull, lte } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNull, lte, sql } from 'drizzle-orm';
 import { alias, type PgDatabase } from 'drizzle-orm/pg-core';
 import type { Schema } from '../db/client.js';
 import {
@@ -45,6 +45,8 @@ export type HeldChainView = {
   name: string;
   occurrenceNumber: number;
   scheduledAt: Date;
+  /** A start-list workflow held while its Offset ran, rather than a chain whose run ended. */
+  fromStartList: boolean;
   fromRunLabel: string | null;
   fromFinalState: string | null;
   fromFinishedAt: Date | null;
@@ -155,6 +157,7 @@ async function heldChains(db: Db, id: string): Promise<HeldChainView[]> {
     occurrenceNumber: scheduleOccurrence.number, scheduledAt: scheduleOccurrence.scheduledAt,
     fromRunLabel: parent.runtimeLabel, fromFinalState: parent.finalState, fromFinishedAt: parent.finishedAt,
     disabled: runtimeScheduleItem.disabled,
+    fromStartList: sql<boolean>`${scheduleItemRun.parentRunId} is null`,
   }).from(scheduleItemRun)
     .innerJoin(scheduleOccurrence, eq(scheduleOccurrence.id, scheduleItemRun.occurrenceId))
     .innerJoin(runtimeScheduleItem, eq(runtimeScheduleItem.id, scheduleItemRun.itemId))
@@ -202,7 +205,7 @@ export async function pauseRuntimeSchedule(db: Db, id: string, actor: ScheduleAc
       catchupMode: null, catchupCursor: null, catchupTo: null,
     }).where(eq(runtimeSchedule.id, id));
     const requested = await tx.update(scheduleItemRun).set({ status: 'held' })
-      .where(and(eq(scheduleItemRun.status, 'start_requested'), runtimeOccurrences(tx, id)))
+      .where(and(inArray(scheduleItemRun.status, ['start_requested', 'waiting']), runtimeOccurrences(tx, id)))
       .returning({ id: scheduleItemRun.id });
 
     await appendScheduleEvent(tx, {
@@ -237,9 +240,13 @@ function catchupAfter(
   return { catchupMode: row.catchupMode, catchupCursor: row.catchupCursor, catchupTo: row.catchupTo };
 }
 
-/** Applies the choice to the held rows. A disabled item's row is skipped_disabled whatever was asked. */
+/**
+ * Applies the choice to the held rows. A disabled item's row is skipped_disabled whatever was asked.
+ * One to start whose Offset or Delay has not run out goes back to waiting, so a Pause never
+ * shortens a stagger; the rest start on the next tick.
+ */
 async function settleHeldRows(
-  tx: Db, row: RuntimeSchedule, choice: NonNullable<ResumeChoice['heldChains']>,
+  tx: Db, row: RuntimeSchedule, choice: NonNullable<ResumeChoice['heldChains']>, now: Date,
 ): Promise<{ started: number; skipped: number }> {
   const held = await heldChains(tx, row.id);
   const named = typeof choice === 'object' ? choice : { start: [], skip: [] };
@@ -257,7 +264,12 @@ async function settleHeldRows(
     groups[status].push(h.id);
   }
   for (const [status, ids] of Object.entries(groups)) {
-    if (ids.length) await tx.update(scheduleItemRun).set({ status }).where(inArray(scheduleItemRun.id, ids));
+    if (!ids.length) continue;
+    await tx.update(scheduleItemRun).set({
+      status: status === 'start_requested'
+        ? sql`case when ${scheduleItemRun.dueAt} > ${now} then 'waiting' else 'start_requested' end`
+        : status,
+    }).where(inArray(scheduleItemRun.id, ids));
   }
   return { started: groups.start_requested.length, skipped: groups.skipped_on_resume.length + groups.skipped_disabled.length };
 }
@@ -294,7 +306,7 @@ export async function resumeRuntimeSchedule(
 
     const catchup = catchupAfter(row, missed, window, now);
     const heldChoice = choice.heldChains ?? 'start';
-    const chains = await settleHeldRows(tx, row, heldChoice);
+    const chains = await settleHeldRows(tx, row, heldChoice, now);
     const next = nextOccurrence(row.recurrence as Recurrence, row.timeZone, now);
     await tx.update(runtimeSchedule).set({
       status: 'active', pausedAt: null, missedFrom: null, missedTo: null, nextFireAt: next?.at ?? null, ...catchup,
@@ -341,7 +353,7 @@ export async function cancelRuntimeScheduleInTx(
       catchupMode: null, catchupCursor: null, catchupTo: null,
     }).where(eq(runtimeSchedule.id, id));
     const waiting = await tx.update(scheduleItemRun).set({ status: 'cancelled' }).where(and(
-      inArray(scheduleItemRun.status, ['held', 'start_requested']), runtimeOccurrences(tx, id),
+      inArray(scheduleItemRun.status, ['held', 'start_requested', 'waiting']), runtimeOccurrences(tx, id),
     )).returning({ id: scheduleItemRun.id });
     await tx.update(runtimeScheduleItem).set({ specJsonb: null }).where(eq(runtimeScheduleItem.runtimeScheduleId, id));
 
@@ -362,7 +374,7 @@ export async function removeRuntimeSchedule(db: Db, id: string, actor: ScheduleA
     if (row.status === 'active' || row.status === 'paused') throw wrongState(row, 'Remove');
     if (row.removedAt) return;
     const [open] = await tx.select({ id: scheduleItemRun.id }).from(scheduleItemRun)
-      .where(and(inArray(scheduleItemRun.status, ['started', 'held', 'start_requested']), runtimeOccurrences(tx, id))).limit(1);
+      .where(and(inArray(scheduleItemRun.status, ['started', 'held', 'start_requested', 'waiting']), runtimeOccurrences(tx, id))).limit(1);
     if (open) throw new DaoError('RUNTIME_SCHEDULE_STATE', `${row.label} still has runs going. Remove it when they have ended.`);
     await tx.update(runtimeSchedule).set({ removedAt: now }).where(eq(runtimeSchedule.id, id));
     await appendScheduleEvent(tx, { runtimeScheduleId: id, action: 'removed', actor, detail: { label: row.label, name: row.name } });

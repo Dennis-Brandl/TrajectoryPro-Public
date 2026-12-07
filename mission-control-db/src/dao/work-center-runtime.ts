@@ -16,6 +16,7 @@ import { and, eq } from 'drizzle-orm';
 import { environmentSpec, wcResource, wcValueProperty, RESOURCE_TYPES } from '../db/schema/index.js';
 import { compareDefinitionPrecedence, type DefinitionOrigin } from './environment-precedence.js';
 import { MAX_NAME_LENGTH } from './names.js';
+import { lenientTypeName } from './type-name.js';
 import type { Schema } from '../db/client.js';
 import type { PgDatabase } from 'drizzle-orm/pg-core';
 type Db = PgDatabase<any, Schema>;
@@ -35,6 +36,8 @@ export type EnvResourceSpec = {
   use_limit?: number;
   names?: string[];
   description?: string;
+  /** Optional Category (spec 2026-12-06). Untrusted jsonb: read leniently, bad → NULL. */
+  category?: unknown;
 };
 export type EnvValuePropertySpec = {
   name: string;
@@ -147,6 +150,7 @@ type Definition = {
   useLimit: number | null;
   poolNames: string[];
   description: string | null;
+  category: string | null;
 };
 
 function definitionOf(r: EnvResourceSpec): Definition {
@@ -157,6 +161,7 @@ function definitionOf(r: EnvResourceSpec): Definition {
     // away from 'named pool' clears the old roster rather than leaving it stranded.
     poolNames: r.resource_type === 'named pool' ? [...(r.names ?? [])] : [],
     description: r.description ?? null,
+    category: lenientTypeName(r.category),
   };
 }
 
@@ -169,6 +174,7 @@ function describeDefinition(d: Definition, withCapacity = true): string {
   if (withCapacity && d.useLimit !== null) parts.push(`use_limit ${d.useLimit}`);
   if (withCapacity && d.poolNames.length > 0) parts.push(`names [${d.poolNames.join(', ')}]`);
   if (d.description) parts.push(`"${d.description}"`);
+  if (d.category) parts.push(`Category "${d.category}"`);
   return parts.join(', ');
 }
 
@@ -177,10 +183,10 @@ function sameArray(a: readonly string[], b: readonly string[]): boolean {
 }
 
 /** Spec 2026-11-26: a resource's count, shares and names belong to the work center — Designer's
- *  are only the first load's defaults. So a re-load compares type and description only; a
+ *  are only the first load's defaults. So a re-load compares type, description and category only; a
  *  different use_limit or roster on the same type is expected, not a conflict. */
-function definitionDiffers(row: { resourceType: string; description: string | null }, next: Definition): boolean {
-  return row.resourceType !== next.resourceType || row.description !== next.description;
+function definitionDiffers(row: { resourceType: string; description: string | null; category: string | null }, next: Definition): boolean {
+  return row.resourceType !== next.resourceType || row.description !== next.description || row.category !== next.category;
 }
 
 /**
@@ -227,6 +233,7 @@ export async function materializeEnvironmentRegistry(
         // empty roster, which the column defaults already give.
         availableNames: next.poolNames,
         description: next.description,
+        category: next.category,
         definedByEnvSpecId: input.envSpecId,
         definedFromName: input.envSpecName,
         definedFromVersion: input.version,
@@ -271,7 +278,7 @@ export async function materializeEnvironmentRegistry(
     );
     const incumbentDef: Definition = {
       resourceType: existing.resourceType, useLimit: existing.useLimit,
-      poolNames: existing.poolNames, description: existing.description,
+      poolNames: existing.poolNames, description: existing.description, category: existing.category,
     };
     const incomingWins = compareDefinitionPrecedence(incoming, incumbentOrigin) > 0;
     warnings.push(conflictWarning({
@@ -288,6 +295,7 @@ export async function materializeEnvironmentRegistry(
       // center's count and roster stand (spec 2026-11-26).
       await tx.update(wcResource).set({
         description: next.description,
+        category: next.category,
         definedByEnvSpecId: input.envSpecId,
         definedFromName: input.envSpecName,
         definedFromVersion: input.version,
@@ -311,6 +319,7 @@ export async function materializeEnvironmentRegistry(
       // instead of returning it to the pool (spec §4.6, "retired names").
       availableNames: nextAvailableNames(existing.availableNames, existing.poolNames, next.poolNames),
       description: next.description,
+      category: next.category,
       definedByEnvSpecId: input.envSpecId,
       definedFromName: input.envSpecName,
       definedFromVersion: input.version,
@@ -411,7 +420,7 @@ function conflictWarning(c: {
   if (c.sameSpec) {
     return `Resource "${c.resourceName}" is already registered by this same spec identity with a different definition `
       + `(${describeDefinition(c.incumbentDef, typed)}); the incoming declaration is ${incoming}. `
-      + `The registry keeps the existing definition — bump the version to change a live type or description.`;
+      + `The registry keeps the existing definition — bump the version to change a live type, description or category.`;
   }
   const incumbentLabel = c.incumbentName ? `"${c.incumbentName}"` : 'an unnamed deleted spec';
   const incumbent = `${incumbentLabel} v${c.incumbentVersion ?? '?'} ${c.incumbentState ?? '?'} (${describeDefinition(c.incumbentDef, typed)})`;

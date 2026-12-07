@@ -13,8 +13,16 @@
 // limitations under the License.
 
 import { useEffect, useState, useMemo } from 'react'
-import { Server, X } from 'lucide-react'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SelectGroup, SelectLabel } from '@mission/ui'
+import { ArrowLeft, ChevronDown, Plus, Server, X } from 'lucide-react'
+import {
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@mission/ui'
 import { useLibraryStore } from '@/stores/libraryStore'
 import { useSpecificationStore } from '@/stores/specificationStore'
 import type { Specification } from '@/types/library'
@@ -40,6 +48,8 @@ export function SpecificationHeader() {
   // Store environment specification IDs (not library IDs)
   const [environmentSpecIds, setEnvironmentSpecIds] = useState<string[]>([])
   const [isSaving, setIsSaving] = useState(false)
+  // The menu shows the chosen environments ('list') or the picker for adding one ('add').
+  const [menuMode, setMenuMode] = useState<'list' | 'add'>('list')
 
   // Get the selected specification
   const selectedSpecification = useMemo(() => {
@@ -155,64 +165,122 @@ export function SpecificationHeader() {
   // Hide the header entirely when there are no environments to display or add
   if (environmentSpecIds.length === 0 && availableEnvironmentSpecs.length === 0) return null
 
+  const firstEnvName = environmentSpecIds.length > 0 ? findEnvSpec(environmentSpecIds[0])?.spec.name || 'Unknown' : null
+  const triggerText =
+    firstEnvName === null
+      ? 'Add environment...'
+      : environmentSpecIds.length > 1
+        ? `${firstEnvName} (+${environmentSpecIds.length - 1} more)`
+        : firstEnvName
+
   return (
     <div className="h-10 bg-side-panel border-b border-border flex items-center px-4 gap-4">
-      {/* Environment specifications section */}
       <div className="flex items-center gap-2 flex-1">
         <span className="text-xs text-muted-foreground whitespace-nowrap">Environments:</span>
 
-        {/* Selected environment tags */}
-        {environmentSpecIds.length > 0 && (
-          <div className="flex flex-wrap gap-1">
-            {environmentSpecIds.map((envSpecId) => {
-              const envSpec = findEnvSpec(envSpecId)
-              return (
-                <div
-                  key={envSpecId}
-                  className="flex items-center gap-1 px-2 py-0.5 bg-emerald-100 dark:bg-emerald-900/30 text-emerald-800 dark:text-emerald-300 rounded text-xs"
+        {/* One dropdown (spec 2026-12-06): "Add environment..." on top, then each chosen environment with ✕. */}
+        <DropdownMenu onOpenChange={(open) => !open && setMenuMode('list')}>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="outline"
+              size="sm"
+              aria-label={`Environments: ${triggerText}`}
+              className="h-7 max-w-80 text-xs gap-1.5"
+              disabled={isSaving}
+            >
+              <Server className="h-3 w-3 text-emerald-600 shrink-0" />
+              <span className="truncate">{triggerText}</span>
+              <ChevronDown className="h-3 w-3 shrink-0" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="min-w-64">
+            {menuMode === 'list' ? (
+              <>
+                <DropdownMenuItem
+                  disabled={availableEnvironmentSpecs.length === 0}
+                  onSelect={(e) => {
+                    e.preventDefault()
+                    setMenuMode('add')
+                  }}
+                  className="text-xs"
                 >
-                  <Server className="h-3 w-3" />
-                  <span>{envSpec?.spec.name || 'Unknown'}</span>
-                  {envSpec && <span className="text-emerald-600 text-[11px]">({envSpec.libraryName})</span>}
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveEnvironment(envSpecId)}
-                    className="ml-0.5 hover:text-emerald-600"
-                    disabled={isSaving}
-                  >
-                    <X className="h-3 w-3" />
-                  </button>
-                </div>
-              )
-            })}
-          </div>
-        )}
-
-        {/* Add environment dropdown - grouped by library */}
-        {groupedAvailableSpecs.size > 0 ? (
-          <Select onValueChange={handleAddEnvironment} value="" disabled={isSaving}>
-            <SelectTrigger className="h-7 w-56 text-xs">
-              <SelectValue placeholder="Add environment..." />
-            </SelectTrigger>
-            <SelectContent>
-              {Array.from(groupedAvailableSpecs.entries()).map(([libraryName, specs]) => (
-                <SelectGroup key={libraryName}>
-                  <SelectLabel className="text-xs text-muted-foreground">{libraryName}</SelectLabel>
-                  {specs.map((envSpec) => (
-                    <SelectItem key={envSpec.spec.id} value={envSpec.spec.id}>
-                      <div className="flex items-center gap-2">
+                  <Plus className="h-3 w-3" />
+                  <span>Add environment...</span>
+                  {availableEnvironmentSpecs.length === 0 && (
+                    <span className="ml-auto text-[11px] text-muted-foreground">No other environments</span>
+                  )}
+                </DropdownMenuItem>
+                {environmentSpecIds.length > 0 && <DropdownMenuSeparator />}
+                {environmentSpecIds.map((envSpecId) => {
+                  const envSpec = findEnvSpec(envSpecId)
+                  const name = envSpec?.spec.name || 'Unknown'
+                  return (
+                    <DropdownMenuItem
+                      key={envSpecId}
+                      onSelect={(e) => e.preventDefault()}
+                      // Keyboard removal: Radix keeps Tab inside the menu, so the ✕ below is
+                      // mouse-only and Delete / Backspace on the focused row removes it.
+                      onKeyDown={(e) => {
+                        if (e.key === 'Delete' || e.key === 'Backspace') {
+                          e.preventDefault()
+                          handleRemoveEnvironment(envSpecId)
+                        }
+                      }}
+                      title="Press Delete to remove"
+                      className="text-xs gap-2"
+                    >
+                      <Server className="h-3 w-3 text-emerald-600" />
+                      <span className="truncate">{name}</span>
+                      {envSpec && <span className="text-muted-foreground text-[11px]">({envSpec.libraryName})</span>}
+                      <button
+                        type="button"
+                        aria-label={`Remove ${name}`}
+                        tabIndex={-1}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          handleRemoveEnvironment(envSpecId)
+                        }}
+                        className="ml-auto rounded p-0.5 text-muted-foreground hover:text-red-500"
+                        disabled={isSaving}
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </DropdownMenuItem>
+                  )
+                })}
+              </>
+            ) : (
+              <>
+                <DropdownMenuItem
+                  onSelect={(e) => {
+                    e.preventDefault()
+                    setMenuMode('list')
+                  }}
+                  className="text-xs"
+                >
+                  <ArrowLeft className="h-3 w-3" />
+                  <span>Back</span>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                {Array.from(groupedAvailableSpecs.entries()).map(([libraryName, specs]) => (
+                  <div key={libraryName} role="group" aria-label={libraryName}>
+                    <DropdownMenuLabel className="text-xs text-muted-foreground">{libraryName}</DropdownMenuLabel>
+                    {specs.map((envSpec) => (
+                      <DropdownMenuItem
+                        key={envSpec.spec.id}
+                        onSelect={() => handleAddEnvironment(envSpec.spec.id)}
+                        className="text-xs gap-2"
+                      >
                         <Server className="h-3 w-3 text-emerald-600" />
-                        <span className="text-xs">{envSpec.spec.name}</span>
-                      </div>
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              ))}
-            </SelectContent>
-          </Select>
-        ) : environmentSpecIds.length === 0 ? (
-          <span className="text-xs text-muted-foreground italic">No environments available</span>
-        ) : null}
+                        <span>{envSpec.spec.name}</span>
+                      </DropdownMenuItem>
+                    ))}
+                  </div>
+                ))}
+              </>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
 
         {isSaving && <span className="text-xs text-muted-foreground">Saving...</span>}
 

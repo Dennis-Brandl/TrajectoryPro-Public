@@ -39,8 +39,8 @@ const MAX_ATTEMPTS_PER_CALL = 100;
 const LOST_AFTER_MS = 60_000;
 const LOST_DETAIL = 'The run disappeared and left no history';
 const SYSTEM = { kind: 'system' } as const;
-/** A held row can still start, so it keeps its Runtime Schedule open as a running one does. */
-const STARTABLE_STATUSES: ScheduleItemRunStatus[] = ['held', 'start_requested'];
+/** A held or waiting row can still start, so it keeps its Runtime Schedule open as a running one does. */
+const STARTABLE_STATUSES: ScheduleItemRunStatus[] = ['held', 'start_requested', 'waiting'];
 const HOLDS_OPEN_STATUSES: ScheduleItemRunStatus[] = ['started', ...STARTABLE_STATUSES];
 
 export type ChainContext = ResolveContext & { label: string };
@@ -111,7 +111,7 @@ type EndedRun = {
   finishedAt: Date;
 };
 
-async function processEnding(tx: Db, ended: EndedRun): Promise<void> {
+async function processEnding(tx: Db, ended: EndedRun, now: Date): Promise<void> {
   const { run, occurrence, finalState } = ended;
   const [parent] = await tx.update(scheduleItemRun).set({
     status: 'finished', finalState, finishedAt: ended.finishedAt,
@@ -128,7 +128,14 @@ async function processEnding(tx: Db, ended: EndedRun): Promise<void> {
   const children = await tx.select().from(runtimeScheduleItem)
     .where(eq(runtimeScheduleItem.parentItemId, run.itemId))
     .orderBy(asc(runtimeScheduleItem.position), asc(runtimeScheduleItem.id));
-  const decided = children.map((item) => ({ item, status: statusWithoutStart(item, finalState, runtime!.status) }));
+  // A Delay counts from the parent's ending; one that has already run out starts now. Only an
+  // item with a Delay waits: the ending may be stamped by another engine whose clock is ahead.
+  const dueAt = (item: RuntimeScheduleItem) => new Date(ended.finishedAt.getTime() + item.startWaitSeconds * 1000);
+  const decided = children.map((item) => {
+    const status = statusWithoutStart(item, finalState, runtime!.status);
+    const waits = status === null && item.startWaitSeconds > 0 && dueAt(item) > now;
+    return { item, status: waits ? 'waiting' as const : status };
+  });
 
   await lockItemWorkflows(tx, decided.flatMap(({ item, status }) => (!status && item.workflowId ? [item.workflowId] : [])));
 
@@ -137,6 +144,7 @@ async function processEnding(tx: Db, ended: EndedRun): Promise<void> {
     if (status) {
       await tx.insert(scheduleItemRun).values({
         occurrenceId: run.occurrenceId, itemId: item.id, parentRunId: run.id, status,
+        dueAt: status === 'waiting' ? dueAt(item) : null,
       });
     } else {
       await startChainItem(tx, parent!, item, ctx);
@@ -150,7 +158,7 @@ async function processEnding(tx: Db, ended: EndedRun): Promise<void> {
  * logged, and does not use up the 50; 100 attempts is the limit for one call either way. Returns
  * the endings processed.
  */
-export async function processEndedRuns(db: Db, _now: Date): Promise<number> {
+export async function processEndedRuns(db: Db, now: Date): Promise<number> {
   const tried: string[] = [];
   let processed = 0;
   for (let attempts = 0; processed < MAX_ENDINGS_PER_CALL && attempts < MAX_ATTEMPTS_PER_CALL; attempts++) {
@@ -176,7 +184,7 @@ export async function processEndedRuns(db: Db, _now: Date): Promise<number> {
           .for('update', { of: scheduleItemRun, skipLocked: true });
         if (!ended) return false;
         seen.ended = ended;
-        await processEnding(tx, ended);
+        await processEnding(tx, ended, now);
         return true;
       });
       if (!found) break;

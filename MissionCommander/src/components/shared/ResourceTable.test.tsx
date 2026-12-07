@@ -23,7 +23,7 @@ import { resourceVerbCall } from './ResourceActions';
 import { ResourceTable, toSharedResourceRow, toWorkflowResourceRow, type ResourceTableRow } from './ResourceTable';
 
 const PRINTER: SharedResourceView = {
-  workCenterId: 'wc1', name: 'Printer', resourceType: 'binary exclusive use', description: null,
+  workCenterId: 'wc1', name: 'Printer', resourceType: 'binary exclusive use', description: null, category: null,
   useLimit: null, poolNames: [], availableNames: [], inUse: 1,
   summary: { total: 1, inUse: 1, available: 0, queued: 1, state: 'In use' },
   unaccounted: 0, ledgerMismatch: false, overCommitted: false,
@@ -66,6 +66,22 @@ describe('ResourceTable', () => {
     expect(screen.getByText('unaccounted 2')).toBeInTheDocument();
     expect(screen.getByText('over-committed')).toBeInTheDocument();
     expect(screen.getByText('ledger mismatch')).toBeInTheDocument();
+  });
+
+  it('shows the resource category under its type (spec 2026-12-06)', () => {
+    render(<ResourceTable rows={[toSharedResourceRow({ ...PRINTER, category: 'Equipment (Role)' })]} emptyText="none" />);
+    expect(screen.getByText('Category: Equipment (Role)')).toBeInTheDocument();
+  });
+
+  it('no category line when none is set, nor on a workflow-scoped row', () => {
+    render(<ResourceTable rows={[toSharedResourceRow(PRINTER)]} emptyText="none" />);
+    expect(screen.queryByText(/Category:/)).toBeNull();
+    cleanup();
+    const wf = { key: 'k', name: 'Local', resourceType: 'sync', scope: 'workflow', summary: { total: 0, inUse: 0, available: 0, queued: 0, state: 'Free' }, queuedSteps: [] } as unknown as WorkflowResourceView;
+    const row = toWorkflowResourceRow(wf, { id: 'rw1', runtimeNumber: 1, runtimeLabel: 'RW-1' });
+    expect(row.category).toBeNull();
+    render(<ResourceTable rows={[row]} emptyText="none" />);
+    expect(screen.queryByText(/Category:/)).toBeNull();
   });
 
   it('shows the empty text and, when asked, a scope chip', () => {

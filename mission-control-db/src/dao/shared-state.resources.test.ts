@@ -199,3 +199,16 @@ test('each resource carries the declaring spec\'s value as Designer\'s default, 
     expect(by('Orphan').designerDefault).toBeNull();
   } finally { await close(); }
 });
+
+test('a resource view carries its category (spec 2026-12-06)', async () => {
+  const { db, close } = await makeTestDb();
+  try {
+    const { env, resource } = await seed(db);
+    await resource({ name: 'Printer', resourceType: 'binary exclusive use', category: 'Device' });
+    await resource({ name: 'Ghost', resourceType: 'sync' });
+    const views = await listEnvironmentResources(db, env.id);
+    const byName = Object.fromEntries((views?.resources ?? []).map((v: any) => [v.name, v]));
+    expect(byName.Printer.category).toBe('Device');
+    expect(byName.Ghost.category).toBeNull();
+  } finally { await close(); }
+});

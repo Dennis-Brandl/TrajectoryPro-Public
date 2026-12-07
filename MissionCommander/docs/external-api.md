@@ -137,7 +137,9 @@ Each may appear once. A repeated or unknown query field is refused with `400`, a
 
 The body is always saved first. An identical body changes nothing and keeps the `revision`.
 
-The body takes only the fields in the example: `name`, `description`, `recurrence` and `items`, and within each item `workflow`, `triggerOn`, `params` and `chain`. Any other field, at any level, is refused with one `details` row naming it, such as `{ "path": "items[0].parms", "code": "UNKNOWN_FIELD" }`, and nothing is saved. A misspelling therefore cannot pass as a change that did nothing. Inside a value source (an entry of `params`), an unknown key gives `VALUE_SOURCE_INVALID` instead, with the key named in the message.
+The body takes only the fields in the example: `name`, `description`, `recurrence` and `items`, and within each item `workflow`, `triggerOn`, `offsetSeconds`, `delaySeconds`, `params` and `chain`. Any other field, at any level, is refused with one `details` row naming it, such as `{ "path": "items[0].parms", "code": "UNKNOWN_FIELD" }`, and nothing is saved. A misspelling therefore cannot pass as a change that did nothing. Inside a value source (an entry of `params`), an unknown key gives `VALUE_SOURCE_INVALID` instead, with the key named in the message.
+
+`offsetSeconds` and `delaySeconds` are optional whole numbers of seconds, from 0 to 86400 (24 hours); 0 or leaving the field out means no wait. `offsetSeconds` belongs to start-list items: how long after the item above it starts (for the first item, after the scheduled time). `delaySeconds` belongs to chained items: how long after the parent run ends. `offsetSeconds` on a chained item gives `OFFSET_NOT_ALLOWED`, `delaySeconds` on a start-list item gives `DELAY_NOT_ALLOWED`, and a value that is not a whole number in range gives `START_WAIT_INVALID`. A Master read back leaves out a wait of 0.
 
 **Do not send a Master back as you read it.** `GET` adds fields of its own, such as `id`, `revision`, `source`, `externalKey`, `recurrenceText`, `updatedAt`, `managedBy` and `timeZone`, and a `PUT` carrying them is refused. If you read a Master to change it, send only the fields above.
 
@@ -167,7 +169,7 @@ The body takes only the fields in the example: `name`, `description`, `recurrenc
     "runs": [{
       "id": "...", "itemId": "...", "workflowName": "Blend Batch", "parentRunId": null,
       "runtimeLabel": "RW-50", "status": "finished", "ending": "completed", "finishedAt": "2026-11-10T13:30:00Z",
-      "detail": null, "acknowledgedAt": null, "outputs": { "Yield": "97" }
+      "dueAt": null, "detail": null, "acknowledgedAt": null, "outputs": { "Yield": "97" }
     }]
   }]
 }
@@ -183,6 +185,7 @@ The body takes only the fields in the example: `name`, `description`, `recurrenc
 | `finished` | Ended; see `ending` |
 | `not_triggered` | Its parent ended in a way this item does not react to |
 | `skipped_disabled` | The item was disabled |
+| `waiting` | Waiting out its Offset or Delay; `dueAt` says when it starts |
 | `held` | Waiting for Resume |
 | `start_requested` | Will start shortly |
 | `cancelled` | The schedule was cancelled before this started |
@@ -327,6 +330,7 @@ Content-Type: application/json
         {
           "workflow": { "name": "Clean Equipment" },
           "triggerOn": ["completed", "stopped", "aborted", "errored"],
+          "delaySeconds": 25,
           "params": { "Reason": { "value": "Post-batch clean" } }
         }
       ]

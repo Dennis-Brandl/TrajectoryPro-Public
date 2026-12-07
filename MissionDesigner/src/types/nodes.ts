@@ -262,6 +262,8 @@ export interface ResourceSpec {
   description?: string
   /** Resource access type */
   resourceType: ResourceType
+  /** Optional free-text Category (spec 2026-12-06), e.g. "Equipment (Role)"; ISA-95 Work Master hint */
+  category?: string
   /** Count/limit for the resource (fixed at 1 for Single Use) */
   count: number
   /** Named pool: list of named strings (only for Named type) */

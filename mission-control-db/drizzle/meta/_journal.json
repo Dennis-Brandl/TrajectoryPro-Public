@@ -372,6 +372,20 @@
       "when": 1795705110130,
       "tag": "0052_resource_capacity_set_by",
       "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1796605794254,
+      "tag": "0053_resource_category",
+      "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1796655700297,
+      "tag": "0054_schedule_offset_delay",
+      "breakpoints": true
     }
   ]
 }

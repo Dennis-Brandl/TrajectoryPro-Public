@@ -30,6 +30,7 @@ import {
 import { LEGACY_FORMAT_ERROR, isLegacySchemaVersion } from './legacy-detection'
 import { importWorkflowSpecToInternal } from './workflow-importers'
 import type { LibraryImportSuccess, ImportError, ImportedSpecification } from './import-types'
+import { importedCategory } from '@/lib/resourceCategories'
 
 /**
  * Imports an Action Library from JSON.
@@ -161,6 +162,7 @@ export function importEnvironmentLibrary(json: unknown): LibraryImportSuccess | 
         id: generateOID(WORKER_INTERNAL),
         name: res.name,
         description: res.description,
+        ...importedCategory(res.category),
         resourceType:
           res.resource_type === 'binary exclusive use'
             ? 'Single Use'

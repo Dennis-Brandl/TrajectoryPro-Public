@@ -101,7 +101,7 @@ export function ResumeDialog({ schedule, preview, outage, notice, onConfirm, onC
 
         {preview.held.length > 0 && (
           <div className="space-y-2">
-            <p className="text-sm font-medium">Chains waiting from runs that ended while paused: {preview.held.length}</p>
+            <p className="text-sm font-medium">Workflows held while paused: {preview.held.length}</p>
             {preview.held.map((h) => (
               <label key={h.id} className="flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={ticked[h.id] ?? true}
@@ -109,7 +109,9 @@ export function ResumeDialog({ schedule, preview, outage, notice, onConfirm, onC
                 <span>
                   {h.name}
                   <span className="text-muted-foreground">
-                    {' '}(from {h.fromRunLabel ?? 'a run'}{h.fromFinishedAt ? `, ${h.fromFinalState ?? 'ended'} ${formatInZone(h.fromFinishedAt, tz)}` : ''})
+                    {h.fromStartList
+                      ? ` (occurrence ${h.occurrenceNumber}, scheduled ${formatInZone(h.scheduledAt, tz)}, waiting out its Offset)`
+                      : ` (from ${h.fromRunLabel ?? 'a run'}${h.fromFinishedAt ? `, ${h.fromFinalState ?? 'ended'} ${formatInZone(h.fromFinishedAt, tz)}` : ''})`}
                   </span>
                 </span>
               </label>

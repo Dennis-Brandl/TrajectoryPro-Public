@@ -41,6 +41,45 @@ export function NumField({ label, value, onChange, min = 1, max, className }: {
   );
 }
 
+const WAIT_UNITS = [['seconds', 1], ['minutes', 60], ['hours', 3600]] as const;
+/** The largest unit the value divides into, so a stored 120 reads back as 2 minutes. */
+const unitFor = (seconds: number) => (seconds > 0 && seconds % 3600 === 0 ? 3600 : seconds > 0 && seconds % 60 === 0 ? 60 : 1);
+
+/** An Offset or Delay: a whole number and a unit, reported in seconds. Empty means 0. */
+export function WaitField({ label, hint, seconds, onChange }: {
+  label: string; hint: string; seconds: number; onChange: (seconds: number) => void;
+}) {
+  const [unit, setUnit] = useState<number>(() => unitFor(seconds));
+  const [text, setText] = useState(seconds === 0 ? '' : String(seconds / unit));
+  useEffect(() => {
+    setText((t) => (Math.round(Number(t) * unit) === seconds ? t : seconds === 0 ? '' : String(seconds / unit)));
+  }, [seconds, unit]);
+  const n = Number(text);
+  const invalid = text !== '' && !(Number.isInteger(n) && n >= 0);
+  return (
+    <div role="group" aria-label={label} className="space-y-1">
+      <div className="text-xs text-muted-foreground">{label}</div>
+      <div className="flex items-center gap-2">
+        <Input type="number" aria-label={`${label} amount`} aria-invalid={invalid || undefined} className="w-20" min={0} step={1} placeholder="0" value={text}
+          onChange={(e) => {
+            setText(e.target.value);
+            const n = Number(e.target.value);
+            if (e.target.value === '') onChange(0);
+            else if (Number.isInteger(n) && n >= 0) onChange(n * unit);
+          }} />
+        <NativeSelect aria-label={`${label} unit`} value={unit}
+          onChange={(e) => { const u = Number(e.target.value); setUnit(u); if (text !== '' && Number.isInteger(Number(text))) onChange(Number(text) * u); }}>
+          {WAIT_UNITS.map(([name, u]) => <option key={u} value={u}>{name}</option>)}
+        </NativeSelect>
+        <span className="text-xs text-muted-foreground">{hint}</span>
+      </div>
+      {invalid && (
+        <p className="text-xs text-destructive">Use a whole number of {WAIT_UNITS.find(([, u]) => u === unit)![0]}, 0 or more.</p>
+      )}
+    </div>
+  );
+}
+
 /** A radio with its label beside it. */
 export function RadioRow({ name, label, checked, onSelect, children }: {
   name: string; label: string; checked: boolean; onSelect: () => void; children?: ReactNode;

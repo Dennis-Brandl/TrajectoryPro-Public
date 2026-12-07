@@ -31,6 +31,8 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@mission/ui'
 import { generateOID, WORKER_INTERNAL } from '@/lib/snowflake'
 import type { ResourceSpec, ResourceType } from '@/types/nodes'
+import { RESOURCE_CATEGORIES, MAX_RESOURCE_CATEGORY_LENGTH } from '@/lib/resourceCategories'
+import { TypeNameCombo } from '@/components/properties/TypeNameCombo'
 
 export const RESOURCE_TYPES: ResourceType[] = ['Single Use', 'Shared Use', 'Count Limited', 'Named', 'Sync']
 
@@ -53,6 +55,7 @@ export function ResourcesSection({ resources, onAdd, onRemove, onUpdate, hideHea
   const [newResourceType, setNewResourceType] = useState<ResourceType>('Single Use')
   const [newResourceCount, setNewResourceCount] = useState(1)
   const [newResourceNames, setNewResourceNames] = useState<string[]>([])
+  const [newResourceCategory, setNewResourceCategory] = useState('')
 
   const resetDialog = () => {
     setNewResourceName('')
@@ -60,6 +63,7 @@ export function ResourcesSection({ resources, onAdd, onRemove, onUpdate, hideHea
     setNewResourceType('Single Use')
     setNewResourceCount(1)
     setNewResourceNames([])
+    setNewResourceCategory('')
   }
 
   const handleAddResource = () => {
@@ -70,6 +74,7 @@ export function ResourcesSection({ resources, onAdd, onRemove, onUpdate, hideHea
       name: newResourceName.trim(),
       description: newResourceDescription.trim() || undefined,
       resourceType: newResourceType,
+      ...(newResourceCategory.trim() ? { category: newResourceCategory.trim() } : {}),
       count:
         newResourceType === 'Single Use' || newResourceType === 'Sync'
           ? 1
@@ -145,6 +150,19 @@ export function ResourcesSection({ resources, onAdd, onRemove, onUpdate, hideHea
                     ))}
                   </SelectContent>
                 </Select>
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="new-resource-category" className="text-sm">
+                  Category
+                </Label>
+                <TypeNameCombo
+                  id="new-resource-category"
+                  options={RESOURCE_CATEGORIES}
+                  placeholder="None (optional)"
+                  maxLength={MAX_RESOURCE_CATEGORY_LENGTH}
+                  value={newResourceCategory}
+                  onChange={(e) => setNewResourceCategory(e.target.value)}
+                />
               </div>
               {newResourceType === 'Named' ? (
                 <div className="space-y-1">
@@ -274,6 +292,16 @@ export function ResourcesSection({ resources, onAdd, onRemove, onUpdate, hideHea
                     <span className="text-xs text-muted-foreground">Count: 1 (fixed)</span>
                   )}
                 </div>
+                <TypeNameCombo
+                  id={`resource-category-${resource.id}`}
+                  options={RESOURCE_CATEGORIES}
+                  aria-label="Category"
+                  placeholder="Category (optional)"
+                  maxLength={MAX_RESOURCE_CATEGORY_LENGTH}
+                  value={resource.category ?? ''}
+                  onChange={(e) => onUpdate(resource.id, { category: e.target.value || undefined })}
+                  className="h-7 text-sm"
+                />
                 {resource.resourceType === 'Named' && (
                   <div className="space-y-1 mt-1">
                     <Label className="text-xs text-muted-foreground">Names:</Label>

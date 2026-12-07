@@ -15,7 +15,7 @@ import { createContext, useContext, useRef, useState, type MutableRefObject } fr
 import { SearchableSelect, type ComboboxGroup } from '@mission/ui/combobox';
 import { Button } from '@/components/ui/button';
 import type { DefinitionProblem, ScheduleWorkflowOption } from '@/lib/api/types';
-import { NativeSelect } from './form-controls';
+import { NativeSelect, WaitField } from './form-controls';
 import {
   ENDINGS, ENDING_LABEL, MAX_ITEMS, MAX_LEVELS, changeWorkflow, representative, type EditorItem, type Ending, type ValueSource,
 } from './master-schedule-model';
@@ -166,6 +166,11 @@ function ScheduleItemEditor({ item, index, count, path, level, parent, drag }: {
               <ProblemText problems={ctx.problems.filter((p) => p.path === `${path}.triggerOn` || p.path.startsWith(`${path}.triggerOn[`))} />
             </fieldset>
           )}
+
+          <WaitField label={chained ? 'Delay' : 'Offset'} seconds={item.waitSeconds}
+            hint={chained ? 'after the earlier workflow ends' : index === 0 ? 'after the scheduled time' : 'after the workflow above starts'}
+            onChange={(s) => ctx.update(item.key, (i) => ({ ...i, waitSeconds: s }))} />
+          <ProblemText problems={problemsAt(ctx.problems, `${path}.offsetSeconds`, `${path}.delaySeconds`)} />
 
           {item.workflowName !== '' && (wf !== null || extras.length > 0) && (
             <div className="space-y-2">

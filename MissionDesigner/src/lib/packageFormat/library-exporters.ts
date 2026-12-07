@@ -33,6 +33,7 @@ import {
   extractValueTypeSpecs,
 } from './parameter-extractors'
 import { exportWorkflowSpec } from './workflow-exporters'
+import { categoryField } from '@/lib/resourceCategories'
 
 /**
  * Options controlling environment-spec emission.
@@ -182,6 +183,7 @@ export function exportEnvironmentSpec(
         resourceType: string
         count: number
         description?: string
+        category?: string
         names?: string[]
       }>
     | undefined
@@ -191,6 +193,7 @@ export function exportEnvironmentSpec(
         resourceType: string
         useLimit?: number
         description?: string
+        category?: string
         names?: string[]
       }>
     | undefined
@@ -203,6 +206,7 @@ export function exportEnvironmentSpec(
       scope: 'environment' as const,
       use_limit: res.count > 1 ? res.count : undefined,
       description: res.description,
+      ...categoryField(res.category),
       ...(res.names && res.names.length > 0 ? { names: res.names } : {}),
     }))
   } else if (importResources && importResources.length > 0) {
@@ -212,6 +216,7 @@ export function exportEnvironmentSpec(
       scope: 'environment' as const,
       use_limit: res.useLimit,
       description: res.description,
+      ...categoryField(res.category),
       ...(res.names && res.names.length > 0 ? { names: res.names } : {}),
     }))
   }

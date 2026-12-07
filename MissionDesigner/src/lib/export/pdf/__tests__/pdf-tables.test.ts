@@ -29,6 +29,7 @@ import {
   buildValuePropertiesTable,
   buildResourcesTable,
   buildResourceCommandsTable,
+  buildCoverResourcesTable,
 } from '../pdf-tables'
 import type { ParameterSpec, ValueSpec, ResourceSpec, StepResourceCommand } from '@/types/nodes'
 
@@ -256,5 +257,17 @@ describe('buildResourceCommandsTable', () => {
     ]
     const result = buildResourceCommandsTable(commands)
     expect(result!.body[0][3]).toBe('Payload.Value')
+  })
+})
+
+describe('buildCoverResourcesTable category (spec 2026-12-06)', () => {
+  it('the cover resources table has a Category column', () => {
+    const t = buildCoverResourcesTable([
+      { id: 'r1', name: 'Scanner', resourceType: 'Single Use', count: 1, category: 'Device', description: 'd' },
+      { id: 'r2', name: 'Bay', resourceType: 'Named', count: 0 },
+    ])
+    expect(t?.head[0]).toEqual(['Name', 'Type', 'Category', 'Description'])
+    expect(t?.body[0]).toEqual(['Scanner', 'Single Use', 'Device', 'd'])
+    expect(t?.body[1]).toEqual(['Bay', 'Named', '', ''])
   })
 })

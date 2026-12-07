@@ -23,6 +23,10 @@ import { parseValueSource, type ValueSource } from './values.js';
 export type ScheduleItemInput = {
   workflow: { name: string; version?: string };
   triggerOn?: string[];
+  /** Start-list items only: seconds after the previous item starts (the first: after the scheduled time). */
+  offsetSeconds?: number;
+  /** Chained items only: seconds after the parent ends. */
+  delaySeconds?: number;
   params?: Record<string, ValueSource>;
   chain?: ScheduleItemInput[];
 };
@@ -38,6 +42,8 @@ export type DefinitionProblem = { path: string; code: string; message: string };
 export const MAX_SCHEDULE_ITEMS = 100;
 /** Nesting depth with the start list as level 1. */
 export const MAX_CHAIN_LEVELS = 8;
+/** The longest one Offset or Delay can be: 24 hours. */
+export const MAX_START_WAIT_SECONDS = 86_400;
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -51,7 +57,7 @@ const MAX_PROBLEMS = 20;
 type Ctx = { problems: DefinitionProblem[]; count: number; tooDeep: boolean; walkStopped: boolean };
 
 const TOP_KEYS = ['name', 'description', 'recurrence', 'items'];
-const ITEM_KEYS = ['workflow', 'triggerOn', 'params', 'chain'];
+const ITEM_KEYS = ['workflow', 'triggerOn', 'offsetSeconds', 'delaySeconds', 'params', 'chain'];
 const WORKFLOW_KEYS = ['name', 'version'];
 
 /** A misspelled field must be refused: dropping it would make a correction look like a no-op. */
@@ -141,6 +147,23 @@ function parseItem(input: unknown, path: string, level: number, ctx: Ctx): Sched
       } else if (!ok.includes(e as string)) ok.push(e as string);
     });
     item.triggerOn = ok;
+  }
+
+  // Offset belongs to the start list and Delay to a chain; each is refused where it means nothing.
+  const [waitKey, wrongKey, waitName] = chained
+    ? ['delaySeconds', 'offsetSeconds', 'Delay'] as const
+    : ['offsetSeconds', 'delaySeconds', 'Offset'] as const;
+  if (input[wrongKey] !== undefined && input[wrongKey] !== null) {
+    add(`${path}.${wrongKey}`, chained ? 'OFFSET_NOT_ALLOWED' : 'DELAY_NOT_ALLOWED',
+      chained ? 'a chained item waits with delaySeconds, not offsetSeconds' : 'a start-list item waits with offsetSeconds, not delaySeconds');
+  }
+  const wait = input[waitKey];
+  if (wait !== undefined && wait !== null) {
+    if (typeof wait !== 'number' || !Number.isInteger(wait) || wait < 0 || wait > MAX_START_WAIT_SECONDS) {
+      add(`${path}.${waitKey}`, 'START_WAIT_INVALID', `${waitName} must be a whole number of seconds from 0 to ${MAX_START_WAIT_SECONDS} (24 hours)`);
+    } else if (wait > 0) {
+      item[waitKey] = wait;
+    }
   }
 
   if (input.params !== undefined) {

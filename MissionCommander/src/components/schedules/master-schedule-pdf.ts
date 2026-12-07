@@ -16,6 +16,7 @@ import { jsPDF } from 'jspdf';
 import { autoTable } from 'jspdf-autotable';
 import { pdfSafe } from '@/components/history/record/record-pdf';
 import type { MasterScheduleChange, MasterScheduleRecord, Recurrence, ScheduleItemInput } from '@/lib/api/types';
+import { waitText } from './schedule-format';
 
 // The Master Schedule as a controlled document (2026-11-09 request): its definition at this
 // version, then every saved version with when, who and why. Built in the browser, like the
@@ -75,7 +76,14 @@ function workflowRows(items: ScheduleItemInput[], prefix = '', parent: string | 
   return items.flatMap((it, i) => {
     const number = `${prefix}${i + 1}`;
     const endings = (it.triggerOn ?? []).map((e) => ENDING_VERB[e] ?? e);
-    const starts = parent === null ? 'At each scheduled time, in list order' : `When ${parent} ${endings.join(' or ')}`;
+    const wait = parent === null ? it.offsetSeconds : it.delaySeconds;
+    const staggered = parent === null && items.some((x) => x.offsetSeconds);
+    const previous = `workflow ${prefix}${i}`;
+    const starts = parent !== null
+      ? `${wait ? `${waitText(wait)} after` : 'When'} ${parent} ${endings.join(' or ')}`
+      : !staggered ? 'At each scheduled time, in list order'
+        : i === 0 ? (wait ? `${waitText(wait)} after each scheduled time` : 'At each scheduled time')
+          : wait ? `${waitText(wait)} after ${previous} starts` : `With ${previous}`;
     const values = Object.entries(it.params ?? {}).map(([k, v]) => `${k} = ${valueSourceText(v)}`).join('\n');
     return [
       { number, name: it.workflow.name, version: it.workflow.version ?? 'Current at Enable', starts, values: values || '(defaults)' },

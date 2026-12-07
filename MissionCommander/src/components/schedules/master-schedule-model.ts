@@ -34,6 +34,8 @@ export type EditorItem = {
   /** null = "Resolve at Enable". */
   version: string | null;
   triggerOn: Ending[];
+  /** The Offset (start list) or Delay (chained), in seconds; 0 for none. */
+  waitSeconds: number;
   params: Record<string, ValueSource>;
   chain: EditorItem[];
   /** What was loaded, so an unchanged Save reproduces the stored body: a stored `params: {}`, and
@@ -53,7 +55,7 @@ let keySeq = 0;
 export const newKey = () => `i${++keySeq}`;
 
 export function newItem(over: Partial<EditorItem> = {}): EditorItem {
-  return { key: newKey(), workflowName: '', version: null, triggerOn: [], params: {}, chain: [], ...over };
+  return { key: newKey(), workflowName: '', version: null, triggerOn: [], waitSeconds: 0, params: {}, chain: [], ...over };
 }
 
 const isEmptyFixed = (s: ValueSource) => 'value' in s && s.value === '';
@@ -63,6 +65,7 @@ function itemFrom(input: ScheduleItemInput): EditorItem {
     workflowName: input.workflow.name,
     version: input.workflow.version ?? null,
     triggerOn: (input.triggerOn ?? []).filter((e): e is Ending => (ENDINGS as readonly string[]).includes(e)),
+    waitSeconds: input.offsetSeconds ?? input.delaySeconds ?? 0,
     params: { ...(input.params ?? {}) },
     hadParams: input.params !== undefined,
     keepBlank: Object.entries(input.params ?? {}).filter(([, v]) => isEmptyFixed(v)).map(([k]) => k),
@@ -92,6 +95,7 @@ function itemTo(it: EditorItem, chained: boolean): ScheduleItemInput {
   const out: ScheduleItemInput = { workflow: it.version === null ? { name: it.workflowName } : { name: it.workflowName, version: it.version } };
   // Loaded order is kept; toggling an ending appends or removes just that one.
   if (chained) out.triggerOn = [...it.triggerOn];
+  if (it.waitSeconds > 0) out[chained ? 'delaySeconds' : 'offsetSeconds'] = it.waitSeconds;
   // A blank fixed value the user made is left out (the parameter then behaves as at a manual Start);
   // one that was loaded blank is kept, so an unchanged Save sends the stored body.
   const params = Object.fromEntries(Object.entries(it.params).filter(([k, s]) => !isEmptyFixed(s) || (it.keepBlank ?? []).includes(k)));

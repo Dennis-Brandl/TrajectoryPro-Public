@@ -30,7 +30,7 @@ export type RuntimeScheduleStatus = (typeof RUNTIME_SCHEDULE_STATUSES)[number];
 export const SCHEDULE_OCCURRENCE_ORIGINS = ['on_time', 'late', 'resume'] as const;
 export const SCHEDULE_ITEM_RUN_STATUSES = [
   'started', 'finished', 'not_triggered', 'skipped_disabled', 'held', 'start_requested',
-  'cancelled', 'skipped_on_resume', 'failed_to_start', 'lost',
+  'cancelled', 'skipped_on_resume', 'failed_to_start', 'lost', 'waiting',
 ] as const;
 export type ScheduleItemRunStatus = (typeof SCHEDULE_ITEM_RUN_STATUSES)[number];
 export const SCHEDULE_ACTOR_KINDS = ['user', 'api_client', 'system'] as const;
@@ -67,6 +67,9 @@ export const masterScheduleItem = pgTable('master_schedule_item', {
   workflowVersion: text('workflow_version'),
   triggerOn: text('trigger_on').array(),
   params: jsonb('params'),
+  // Seconds to wait before starting (spec 2026-12-07): a start-list item's Offset after the previous
+  // item starts (the first item's after the scheduled time); a chained item's Delay after its parent ends.
+  startWaitSeconds: integer('start_wait_seconds').notNull().default(0),
 }, (t) => [
   index('master_schedule_item_schedule_idx').on(t.masterScheduleId),
   index('master_schedule_item_parent_idx').on(t.parentItemId),
@@ -131,6 +134,7 @@ export const runtimeScheduleItem = pgTable('runtime_schedule_item', {
   position: integer('position').notNull().default(0),
   triggerOn: text('trigger_on').array(),
   params: jsonb('params'),
+  startWaitSeconds: integer('start_wait_seconds').notNull().default(0),
   // Soft link, NO FK: Task 5's guards protect the row, and an FK would block deleting a work
   // center that has ended Runtime Schedules.
   workflowId: uuid('workflow_id'),
@@ -178,6 +182,8 @@ export const scheduleItemRun = pgTable('schedule_item_run', {
   status: text('status').notNull().default('started'),
   finalState: text('final_state'),
   triggerValues: jsonb('trigger_values'),
+  // When a `waiting` row starts: its Offset or Delay has run out.
+  dueAt: timestamp('due_at', { withTimezone: true }),
   detail: text('detail'),
   acknowledgedAt: timestamp('acknowledged_at', { withTimezone: true }),
   acknowledgedBy: uuid('acknowledged_by').references(() => appUser.id, { onDelete: 'set null' }),
@@ -190,6 +196,7 @@ export const scheduleItemRun = pgTable('schedule_item_run', {
   // Catch-up looks for these on every tick, oldest first.
   index('schedule_item_run_start_requested_idx').on(t.createdAt).where(sql`${t.status} = 'start_requested'`),
   index('schedule_item_run_instance_idx').on(t.workflowInstanceId),
+  index('schedule_item_run_waiting_idx').on(t.dueAt).where(sql`${t.status} = 'waiting'`),
   check('schedule_item_run_status_ck', sql`${t.status} in ${sqlInList(SCHEDULE_ITEM_RUN_STATUSES)}`),
 ]);
 export type ScheduleItemRun = typeof scheduleItemRun.$inferSelect;

@@ -127,8 +127,8 @@ export function buildResourcesTable(resources: ResourceSpec[] | undefined): Tabl
 }
 
 /**
- * Builds resources table data for the cover page with 3-column format.
- * Columns: Name, Type, Description
+ * Builds resources table data for the cover page.
+ * Columns: Name, Type, Category, Description (Category added by spec 2026-12-06)
  *
  * This is distinct from the 4-column buildResourcesTable used for step-level resources.
  * Per Phase 29 context decision: all cover property tables use Name + Type + Description columns.
@@ -139,8 +139,8 @@ export function buildCoverResourcesTable(resources: ResourceSpec[] | undefined):
   if (!resources || resources.length === 0) return null
 
   return {
-    head: [['Name', 'Type', 'Description']],
-    body: resources.map((r) => [r.name, r.resourceType, r.description ?? '']),
+    head: [['Name', 'Type', 'Category', 'Description']],
+    body: resources.map((r) => [r.name, r.resourceType, r.category ?? '', r.description ?? '']),
   }
 }
 

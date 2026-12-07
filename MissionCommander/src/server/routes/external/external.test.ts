@@ -714,7 +714,7 @@ describe('reads', () => {
     expect(runOf(ended.run.id)).toEqual({
       id: ended.run.id, itemId: ended.run.itemId, workflowName: 'Blend Batch', parentRunId: null,
       runtimeLabel: 'RW-1', status: 'finished', ending: 'completed', finishedAt: '2026-11-10T13:00:00Z',
-      detail: null, acknowledgedAt: null, outputs: { Yield: '97' },
+      dueAt: null, detail: null, acknowledgedAt: null, outputs: { Yield: '97' },
     });
     expect(runOf(going.run.id).outputs).toBeUndefined();
     expect(runOf(going.run.id).ending).toBeNull();

@@ -56,6 +56,8 @@ export type SharedResourceWaiter = {
 
 export type SharedResourceView = {
   workCenterId: string; name: string; resourceType: string; description: string | null;
+  /** Optional Designer Category (spec 2026-12-06); NULL when none. */
+  category: string | null;
   useLimit: number | null; poolNames: string[]; availableNames: string[]; inUse: number;
   /** The engine's own vocabulary ("Free", "2/3 in use", …) — spec §6.1. */
   summary: ResourceSummary;
@@ -180,7 +182,7 @@ export async function loadResourceViews(db: Db, workCenterId: string, names: str
     const { unaccounted, ledgerMismatch } = accountFor(row, holders);
     const summary = summarizeRegistryRow(row, queue);
     return {
-      workCenterId: row.workCenterId, name: row.name, resourceType: row.resourceType, description: row.description,
+      workCenterId: row.workCenterId, name: row.name, resourceType: row.resourceType, description: row.description, category: row.category,
       useLimit: row.useLimit, poolNames: row.poolNames, availableNames: row.availableNames, inUse: row.inUse,
       summary,
       unaccounted, ledgerMismatch,

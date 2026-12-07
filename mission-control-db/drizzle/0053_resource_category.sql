@@ -1,0 +1,1 @@
+ALTER TABLE "wc_resource" ADD COLUMN "category" text;

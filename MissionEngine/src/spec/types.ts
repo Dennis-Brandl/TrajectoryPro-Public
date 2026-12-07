@@ -345,6 +345,8 @@ export interface ResourcePropertySpecification {
   scope?: 'workflow' | 'environment';
   use_limit?: number;
   description?: string;
+  /** Optional free-text Category (spec 2026-12-06), e.g. "Equipment (Role)". The engine ignores it. */
+  category?: string;
   names?: string[];
 }
 

@@ -16,7 +16,7 @@ import { Button } from '@/components/ui/button';
 import { schedules } from '@/lib/api/schedules';
 import { usePolledView } from '@/lib/hooks/usePolledView';
 import type { OccurrencePage, OccurrenceRun, RuntimeScheduleItemView } from '@/lib/api/types';
-import { defaultOnError, formatInZone, type OnError } from './schedule-format';
+import { defaultOnError, formatDueInZone, formatInZone, type OnError } from './schedule-format';
 
 const PAGE_SIZE = 10;
 type RunStatus = OccurrencePage['rows'][number]['runs'][number]['status'];
@@ -24,7 +24,7 @@ type RunStatus = OccurrencePage['rows'][number]['runs'][number]['status'];
 const RUN_STATUS: Record<RunStatus, string> = {
   started: 'Started', finished: 'Finished', not_triggered: 'Not triggered', skipped_disabled: 'Skipped (disabled)',
   held: 'Waiting (held)', start_requested: 'Start requested', cancelled: 'Cancelled',
-  skipped_on_resume: 'Skipped on Resume', failed_to_start: 'Failed to start', lost: 'Lost',
+  skipped_on_resume: 'Skipped on Resume', failed_to_start: 'Failed to start', lost: 'Lost', waiting: 'Waiting',
 };
 const ORIGIN: Record<string, string> = { on_time: 'On time', late: 'Late', resume: 'Catch-up' };
 
@@ -83,6 +83,9 @@ export function OccurrenceList({ runtimeId, items, timeZone, canControl, onError
                   <span>{name}</span>
                   {r.runtimeLabel && <span className="tabular-nums">{renderRunLink ? renderRunLink(r) : r.runtimeLabel}</span>}
                   <span className={dismissable(r) ? 'text-status-warn-fg' : 'text-muted-foreground'}>{RUN_STATUS[r.status]}</span>
+                  {r.status === 'waiting' && r.dueAt && (
+                    <span className="text-muted-foreground">starts {formatDueInZone(r.dueAt, timeZone)}</span>
+                  )}
                   {r.finalState && <span className="text-muted-foreground">{r.finalState}</span>}
                   {r.detail && <span className="text-muted-foreground">{r.detail}</span>}
                   {canControl && dismissable(r) && (

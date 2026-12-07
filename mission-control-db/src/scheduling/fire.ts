@@ -147,7 +147,9 @@ export async function startScheduleItem(tx: Db, start: ItemStart): Promise<'star
  * caller holds the Runtime's row lock and advances next_fire_at. An occurrence that already
  * exists throws, and any error other than one item's own rolls back the caller's transaction.
  */
-export async function fireOneSlot(tx: Db, runtime: RuntimeSchedule, slot: Slot, origin: SlotOrigin): Promise<void> {
+export async function fireOneSlot(
+  tx: Db, runtime: RuntimeSchedule, slot: Slot, origin: SlotOrigin, now: Date,
+): Promise<void> {
   const [occurrence] = await tx.insert(scheduleOccurrence).values({
     runtimeScheduleId: runtime.id, number: slot.number, scheduledAt: slot.at, firedAt: sql`now()`, origin,
   }).returning({ id: scheduleOccurrence.id });
@@ -157,11 +159,29 @@ export async function fireOneSlot(tx: Db, runtime: RuntimeSchedule, slot: Slot, 
     .where(and(eq(runtimeScheduleItem.runtimeScheduleId, runtime.id), isNull(runtimeScheduleItem.parentItemId)))
     .orderBy(asc(runtimeScheduleItem.position), asc(runtimeScheduleItem.id));
 
-  await lockItemWorkflows(tx, items.flatMap((i) => (!i.disabled && i.workflowId ? [i.workflowId] : [])));
+  // Offsets add up down the list (spec 2026-12-07): each counts from when the previous item was due
+  // to start, a disabled or failed one included. The first counts from the firing itself, so a late
+  // slot or one a Resume is catching up on keeps its gaps rather than starting everything at once.
+  const base = now.getTime();
+  let offset = 0;
+  const due = new Map(items.map((i) => {
+    offset += i.startWaitSeconds * 1000;
+    return [i.id, new Date(base + offset)];
+  }));
+  const startsNow = (i: RuntimeScheduleItem) => !i.disabled && due.get(i.id)! <= now;
+
+  await lockItemWorkflows(tx, items.flatMap((i) => (startsNow(i) && i.workflowId ? [i.workflowId] : [])));
 
   const label = `${runtime.label} / occurrence ${slot.number}`;
-  const counts = { started: 0, failed: 0, skipped: 0 };
+  const counts = { started: 0, failed: 0, skipped: 0, waiting: 0 };
   for (const item of items) {
+    // One not yet due waits even when disabled: whether it is disabled is decided at its due time,
+    // as for an item disabled while it waits.
+    if (due.get(item.id)! > now) {
+      await tx.insert(scheduleItemRun).values({ occurrenceId, itemId: item.id, status: 'waiting', dueAt: due.get(item.id)! });
+      counts.waiting++;
+      continue;
+    }
     if (item.disabled) {
       await tx.insert(scheduleItemRun).values({ occurrenceId, itemId: item.id, status: 'skipped_disabled' });
       counts.skipped++;
@@ -253,7 +273,7 @@ export async function fireDueSlots(db: Db, now: Date): Promise<number> {
           await recordMissedWindow(tx, row, slot, now);
           return 'no_fire';
         }
-        await fireOneSlot(tx, row, slot, lateMs > ON_TIME_WITHIN_MS ? 'late' : 'on_time');
+        await fireOneSlot(tx, row, slot, lateMs > ON_TIME_WITHIN_MS ? 'late' : 'on_time', now);
         const next = nextOccurrence(recurrenceOf(row), row.timeZone, slot.at);
         await tx.update(runtimeSchedule).set({ nextFireAt: next?.at ?? null }).where(eq(runtimeSchedule.id, row.id));
         return 'fired';

@@ -213,6 +213,8 @@ export interface ResourcePropertySpecification {
   scope?: 'workflow' | 'environment'
   use_limit?: number
   description?: string
+  /** Optional free-text Category (spec 2026-12-06), written only when set */
+  category?: string
   names?: string[]
 }
 

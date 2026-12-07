@@ -28,7 +28,7 @@ import { DaoError } from '../dao/errors.js';
 
 type Db = PgDatabase<any, Schema>;
 
-const OPEN: ScheduleItemRunStatus[] = ['started', 'held', 'start_requested'];
+const OPEN: ScheduleItemRunStatus[] = ['started', 'held', 'start_requested', 'waiting'];
 const MAX_PASSES_PER_CALL = 50;
 
 const openRunsOf = (db: Db, occurrenceId: typeof scheduleOccurrence.id | string) =>

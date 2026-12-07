@@ -21,7 +21,7 @@ import { preview, view } from './fixtures';
 afterEach(cleanup);
 const held = (id: string, name: string) => ({
   id, itemId: 'i-' + id, name, occurrenceNumber: 1, scheduledAt: '2026-11-09T15:00:00Z',
-  fromRunLabel: 'RW-101', fromFinalState: 'completed', fromFinishedAt: '2026-11-09T17:02:00Z', disabled: false,
+  fromStartList: false, fromRunLabel: 'RW-101', fromFinalState: 'completed', fromFinishedAt: '2026-11-09T17:02:00Z', disabled: false,
 });
 const open = (p: ReturnType<typeof preview>, onConfirm = vi.fn(), outage = false) =>
   render(<ResumeDialog schedule={view()} preview={p} outage={outage} onConfirm={onConfirm} onClose={() => {}} />);

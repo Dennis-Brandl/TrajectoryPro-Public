@@ -123,7 +123,7 @@ test('occurrences carry the ending and, once ended, the outputs', async () => {
   expect(page.total).toBe(1);
   expect(page.rows[0]!.runs).toEqual([{
     id: done!.id, itemId: item!.id, workflowName: 'Blend', parentRunId: null, runtimeLabel: 'RW-9', status: 'finished',
-    ending: 'stopped', finishedAt: NOW, detail: null, acknowledgedAt: null, outputs: { Yield: '9' },
+    ending: 'stopped', finishedAt: NOW, dueAt: null, detail: null, acknowledgedAt: null, outputs: { Yield: '9' },
   }]);
 
   await db.update(scheduleItemRun).set({ status: 'started', finalState: null, finishedAt: null }).where(eq(scheduleItemRun.id, done!.id));

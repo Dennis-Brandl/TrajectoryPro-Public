@@ -20,6 +20,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Plus, Trash2 } from 'lucide-react'
 import type { ResourceSpec, ResourceType } from '@/types/nodes'
 import { generateOID, WORKER_INTERNAL } from '@/lib/snowflake'
+import { RESOURCE_CATEGORIES, MAX_RESOURCE_CATEGORY_LENGTH } from '@/lib/resourceCategories'
+import { TypeNameCombo } from './TypeNameCombo'
 
 const RESOURCE_TYPES: ResourceType[] = ['Single Use', 'Shared Use', 'Count Limited', 'Named', 'Sync']
 
@@ -147,6 +149,17 @@ function ResourcesEditorComponent({
                   <span className="text-xs text-muted-foreground whitespace-nowrap">Count: 1</span>
                 )}
               </div>
+              <TypeNameCombo
+                id={`wf-resource-category-${r.id}`}
+                options={RESOURCE_CATEGORIES}
+                aria-label="Category"
+                placeholder="Category (optional)"
+                maxLength={MAX_RESOURCE_CATEGORY_LENGTH}
+                value={r.category ?? ''}
+                onChange={(e) => updateResource(r.id, { category: e.target.value || undefined })}
+                className="h-7 text-xs"
+                disabled={readOnly}
+              />
               {r.resourceType === 'Named' && (
                 <div className="space-y-1 mt-1">
                   <Label className="text-xs text-muted-foreground">Names:</Label>

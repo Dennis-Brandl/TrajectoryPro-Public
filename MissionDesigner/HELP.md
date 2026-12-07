@@ -1101,11 +1101,11 @@ Workflow Editor displays each Environment Action as a single node on the canvas;
 ### Linking Environments to a Workflow
 
 1. Open a workflow specification on the canvas.
-2. In the **Specification Header** above the canvas, click the environment dropdown.
-3. Select an environment specification from the grouped list.
-4. The environment appears as a removable badge. Its actions become available in the Step Palette.
+2. In the **Specification Header** above the canvas, click the **Environments** dropdown. When the workflow has no environments yet, it reads _Add environment..._; otherwise it shows the first environment and how many more there are, for example _Plant A (+2 more)_.
+3. Choose **Add environment...**, the top entry, then pick an environment specification from the list grouped by library. **Back** returns to the list without adding one.
+4. The environment joins the list in the dropdown. Its actions become available in the Step Palette.
 
-To remove an environment, click the **X** on its badge.
+The dropdown lists every environment linked to the workflow, with its library. To remove one, click the **X** beside it, or move to it with the arrow keys and press **Delete**. Clicking an environment's name does nothing, so a stray click cannot remove it.
 
 ### Using Actions in a Workflow
 
@@ -1215,6 +1215,9 @@ To add a resource, click the **+** button and configure:
 3. **Description** (optional) -- Human-readable explanation.
 4. **Count** -- Editable for the Shared Use and Count Limited types; auto-calculated for Named type; fixed at 1 for Single Use and Sync.
 5. **Names** (Named type only) -- A list of individual item names. Add or remove names with the **+** and trash buttons.
+6. **Category** (optional) -- What kind of thing the resource is. Pick from the list (Equipment (Role), Physical Asset, Database, Location, Person, Personnel, Unit, Machine, Device, Storage Unit, Line) or type your own, up to 50 characters. Leave it blank for none.
+
+**About Category.** The category does not change how a resource is acquired or released. It is carried in the export, shown in the PDF, and shown with the resource in Mission Commander. It is meant for ISA-95 work masters: for example, a kitchen workflow's **Oven** with the category _Equipment (Role)_ becomes an equipment specification. Mission Commander takes a resource's category from the environment it loads, the same way as its description.
 
 ### Resource Commands
 

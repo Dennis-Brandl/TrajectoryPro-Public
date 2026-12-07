@@ -229,10 +229,10 @@ export function generateEnvironmentLibraryPDF(
 
     // Resources: UI format (resources: ResourceSpec[]) vs import format (resourcePropertySpecs)
     const uiResources = spec.data.resources as
-      | Array<{ name: string; resourceType: string; count: number; description?: string }>
+      | Array<{ name: string; resourceType: string; count: number; description?: string; category?: string }>
       | undefined
     const importResources = (spec.data.resourcePropertySpecs ?? spec.data.resource_property_specifications) as
-      | Array<{ name: string; resourceType: string; useLimit?: number; description?: string }>
+      | Array<{ name: string; resourceType: string; useLimit?: number; description?: string; category?: string }>
       | undefined
 
     const resources: ResourceSpec[] = uiResources
@@ -242,6 +242,7 @@ export function generateEnvironmentLibraryPDF(
           resourceType: r.resourceType as ResourceSpec['resourceType'],
           count: r.count,
           description: r.description,
+          category: r.category,
         }))
       : importResources
         ? importResources.map((r) => ({
@@ -250,6 +251,7 @@ export function generateEnvironmentLibraryPDF(
             resourceType: r.resourceType as ResourceSpec['resourceType'],
             count: r.useLimit ?? 1,
             description: r.description,
+            category: r.category,
           }))
         : []
 

@@ -30,6 +30,7 @@ import type {
   ValueTypeSpec,
 } from '@/types/nodes'
 import { generateOID, WORKER_INTERNAL } from '@/lib/snowflake'
+import { importedCategory } from '@/lib/resourceCategories'
 
 /**
  * Transforms input parameter specifications to internal format.
@@ -166,6 +167,7 @@ export function transformResourcePropertySpecs(
     id: generateOID(WORKER_INTERNAL),
     name: res.name,
     description: res.description,
+    ...importedCategory(res.category),
     resourceType:
       res.resource_type === 'binary exclusive use'
         ? ('Single Use' as const)

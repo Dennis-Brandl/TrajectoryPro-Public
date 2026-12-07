@@ -38,6 +38,8 @@ export type ResourceTarget =
 export type ResourceTableRow = {
   key: string; scope: 'workflow' | 'environment';
   name: string; resourceType: string; state: string;
+  /** Optional Designer Category (spec 2026-12-06); null on workflow-scoped rows. */
+  category: string | null;
   holders: ResourceHolderChip[]; waiters: ResourceWaiterChip[];
   unaccounted: number | null;
   /** Named pool only: roster names currently held that no holder row claims — what an untracked
@@ -70,6 +72,7 @@ export function toSharedResourceRow(v: SharedResourceView): ResourceTableRow {
   const claimedNames = new Set(v.holders.map((h) => h.heldName).filter((n): n is string => n !== null));
   return {
     key: `env:${v.name}`, scope: 'environment', name: v.name, resourceType: v.resourceType, state: v.summary.state,
+    category: v.category,
     holders: v.holders.map((h, i) => ({
       key: `${h.instanceId}:${h.stepOid}:${i}`, instanceId: h.instanceId, holderId: h.id, amount: h.amount, heldName: h.heldName,
       label: join([h.runtimeLabel + (h.amount > 1 ? ` (${h.amount})` : ''), h.heldName, h.stepName]),
@@ -103,6 +106,7 @@ export function toSharedResourceRow(v: SharedResourceView): ResourceTableRow {
 export function toWorkflowResourceRow(v: WorkflowResourceView, instance: { id: string; runtimeNumber: number; runtimeLabel: string }): ResourceTableRow {
   return {
     key: `wf:${v.key}`, scope: 'workflow', name: v.name, resourceType: v.resourceType, state: v.summary.state,
+    category: null,
     holders: [],
     waiters: v.queuedSteps.map((q, i) => ({
       key: `${q.stepOid}:${i}`, instanceId: instance.id, waiterId: q.stepOid, granted: false,
@@ -163,7 +167,10 @@ function ResourceRowView({ row: r, showScope, showProvenance, columns, actions, 
             </span>
           )}
         </TableCell>
-        <TableCell className="text-muted-foreground">{r.resourceType}</TableCell>
+        <TableCell className="text-muted-foreground">
+          {r.resourceType}
+          {r.category && <span className="block text-xs">Category: {r.category}</span>}
+        </TableCell>
         <TableCell>
           <span>{r.state}</span>
           {r.overCommitted && (

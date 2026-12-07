@@ -27,7 +27,7 @@ vi.mock('@/lib/api/environments', () => ({ environments: { resources: vi.fn(), v
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const PRINTER: SharedResourceView = {
-  workCenterId: 'wc1', name: 'Printer', resourceType: 'binary exclusive use', description: null,
+  workCenterId: 'wc1', name: 'Printer', resourceType: 'binary exclusive use', description: null, category: null,
   useLimit: null, poolNames: [], availableNames: [], inUse: 0,
   summary: { total: 1, inUse: 0, available: 1, queued: 0, state: 'Free' },
   unaccounted: 0, ledgerMismatch: false, overCommitted: false, holders: [], waiters: [],

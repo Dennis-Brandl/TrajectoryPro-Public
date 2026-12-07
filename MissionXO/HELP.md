@@ -90,7 +90,7 @@ The **Schedules** tab shows workflows that start by themselves at set times, and
 On a Runtime Schedule you can:
 
 - **Pause** it, so nothing new starts. Runs already going carry on.
-- **Resume** it. If starts were missed, or chained workflows are waiting, the Resume dialog asks what to do: **Start all**, **Start only the latest** or **Skip them all** for the missed starts, and a tick box for each waiting chained workflow (ticked means it starts). Nothing is chosen for you when more than one start was missed.
+- **Resume** it. If starts were missed, or chained workflows are waiting, the Resume dialog asks what to do: **Start all**, **Start only the latest** or **Skip them all** for the missed starts, and a tick box for each held workflow: a chained workflow whose run ended while paused, or one that was waiting out its Offset or Delay (ticked means it starts). Nothing is chosen for you when more than one start was missed.
 - **Cancel** it. XO asks for a reason. Nothing new starts, including chains from runs still going. Runs already going carry on.
 - **Remove** it from the list once it is Finished or Cancelled and its runs have ended. The History records of its runs stay.
 - **Disable** or **Re-enable** one workflow in the tree. A disabled workflow does not start, so its own chain cannot start either. It is not caught up when re-enabled.

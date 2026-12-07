@@ -22,7 +22,7 @@ export const view = (over: Partial<RuntimeScheduleView> = {}): RuntimeScheduleVi
 
 export const item = (over: Partial<RuntimeScheduleItemView> = {}): RuntimeScheduleItemView => ({
   id: 'i1', workflowId: 'wf1', masterName: 'Mix Batch', masterOid: 'o1', masterVersion: '1.0.0', masterState: 'effective',
-  triggerOn: null, params: {}, disabled: false, disabledAt: null, newerVersionAvailable: false, children: [], ...over,
+  triggerOn: null, startWaitSeconds: 0, params: {}, disabled: false, disabledAt: null, newerVersionAvailable: false, children: [], ...over,
 });
 
 export const detail = (over: Partial<RuntimeScheduleDetail> = {}): RuntimeScheduleDetail => ({

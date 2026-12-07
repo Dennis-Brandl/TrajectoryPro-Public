@@ -75,6 +75,9 @@ export const wcResource = pgTable('wc_resource', {
   availableNames: jsonb('available_names').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
   inUse: integer('in_use').notNull().default(0),
   description: text('description'),
+  // Optional free-text Category from Designer (spec 2026-12-06), e.g. "Equipment (Role)" — a
+  // future ISA-95 Work Master hint. Follows the declaring spec on re-load exactly like description.
+  category: text('category'),
   // Provenance. NULL means ORPHANED: the declaring spec was deleted but the pool (and any
   // live holds on it) outlived it. The defined_from_* text survives that deletion so the
   // pane can still say what defined the row.

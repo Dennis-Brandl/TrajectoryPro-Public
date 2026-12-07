@@ -22,6 +22,7 @@ import {
   transformValueTypeSpecs,
 } from './transformers'
 import type { PendingEnvironmentSpec, WorkflowImportSuccess } from './import-types'
+import { importedCategory } from '@/lib/resourceCategories'
 
 /**
  * Extracts pending environment specs from a workflow spec into internal camelCase format.
@@ -48,6 +49,7 @@ export function extractPendingEnvSpecs(spec: MasterWorkflowSpecification): Pendi
         id: generateOID(WORKER_INTERNAL),
         name: res.name,
         description: res.description,
+        ...importedCategory(res.category),
         resourceType:
           res.resource_type === 'binary exclusive use'
             ? 'Single Use'

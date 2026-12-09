@@ -32,6 +32,7 @@ interface StubInstance {
   state: ServerState;
   previousState: ServerState | null;
   outputs: Array<{ name: string; value: string }>;
+  error: string | null;
 }
 
 export interface StubCapability {
@@ -137,6 +138,8 @@ export interface StubControl {
    *  a state_change SSE event to current subscribers. When `outputs` is given, also stores it
    *  on the instance and broadcasts an `output` event. */
   advance(instanceId: string, state: ServerState, outputs?: Array<{ name: string; value: string }>): void;
+  /** Sets the instance's REST-04 `error` text, as a failing action's code would. */
+  setError(instanceId: string, error: string): void;
   /** Configures the GET /capabilities response for one action oid. */
   setCapabilities(actionOid: string, cap: StubCapability): void;
   /** Data safety round 2: false makes GET /capabilities answer 503 { error: 'unavailable' } — an
@@ -243,7 +246,7 @@ export function startStubActionServer(port: number, opts: StubOptions = {}): Stu
     const body = await c.req.json().catch(() => ({}));
     invokes.push({ actionOid, body });
     const instanceId = `stub-${actionOid}-${nextInstanceSeq++}`;
-    instances.set(instanceId, { actionOid, state: 'IDLE', previousState: null, outputs: [] });
+    instances.set(instanceId, { actionOid, state: 'IDLE', previousState: null, outputs: [], error: null });
     return c.json({ data: { instance_id: instanceId } }, 201);
   });
 
@@ -257,7 +260,7 @@ export function startStubActionServer(port: number, opts: StubOptions = {}): Stu
     }
     const inst = instances.get(c.req.param('id'));
     if (!inst) return c.json({ error: { code: 'INSTANCE_NOT_FOUND' } }, 404);
-    return c.json({ data: { state: inst.state, outputs: inst.outputs } }, 200);
+    return c.json({ data: { state: inst.state, outputs: inst.outputs, error: inst.error } }, 200);
   });
 
   app.post('/trajectory/v1/instances/:id/command', async (c) => {
@@ -394,6 +397,11 @@ export function startStubActionServer(port: number, opts: StubOptions = {}): Stu
           timestamp: new Date().toISOString(),
         });
       }
+    },
+    setError(instanceId, error) {
+      const inst = instances.get(instanceId);
+      if (!inst) throw new Error(`stub-action-server: unknown instance "${instanceId}"`);
+      inst.error = error;
     },
     setCapabilities(actionOid, cap) {
       capabilities.set(actionOid, cap);

@@ -522,7 +522,9 @@ async function pollDueStep(db: Db, deps: EngineDeps, claimed: ClaimedDueAction):
     const snapshot = await client.getInstance(target.actionServerUri, target.actionInstanceId);
     const kind = ACTION_TERMINAL_BY_SERVER_STATE[snapshot.state];
     if (kind) {
-      await applyActionTerminal(db, deps, client, target.id, { kind });
+      // A failed action's own message rides along, so the terminal needs no second read.
+      const failed = kind === 'ABORTED' || kind === 'ERRORED';
+      await applyActionTerminal(db, deps, client, target.id, failed && snapshot.error ? { kind, message: snapshot.error } : { kind });
       return;
     }
   } catch (err) {

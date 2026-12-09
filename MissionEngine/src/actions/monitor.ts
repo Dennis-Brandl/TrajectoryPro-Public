@@ -144,6 +144,10 @@ export async function applyActionTerminal(
     } else if (terminal.kind === 'STOPPED') {
       // Only used if an open gate makes this a completion; a failed fetch then maps no outputs.
       snapshot = await client.getInstance(precheck.actionServerUri, prefetchedFor).catch(() => null);
+    } else if ((terminal.kind === 'ABORTED' || terminal.kind === 'ERRORED') && !terminal.message) {
+      // The action failed and the trigger carried no text: read the action's own failure
+      // message, so a CATCH receives it. A failed fetch keeps the default message.
+      snapshot = await client.getInstance(precheck.actionServerUri, prefetchedFor).catch(() => null);
     }
   }
 
@@ -250,7 +254,8 @@ export async function applyActionTerminal(
       return;
     }
 
-    const message = effective.message ?? `action ${effective.kind.toLowerCase()}`;
+    const actionError = effective.kind === 'ABORTED' || effective.kind === 'ERRORED' ? snapshot?.error : undefined;
+    const message = effective.message ?? actionError ?? `action ${effective.kind.toLowerCase()}`;
     // Every non-COMPLETED ActionTerminalKind reaching here (ABORTED/STOPPED/ERRORED/TIMEOUT) has
     // an entry in TERMINAL_FAILURE_MODE — always defined at runtime.
     const mode = TERMINAL_FAILURE_MODE[effective.kind]!;

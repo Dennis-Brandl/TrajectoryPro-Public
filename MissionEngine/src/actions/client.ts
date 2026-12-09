@@ -73,16 +73,21 @@ export interface InvokeRequest {
 export interface ActionSnapshot {
   state: ServerState;
   outputs: Array<{ name: string; value: string }>;
+  /** The action's own failure text (RESTProtocolSpec REST-04 `error`), when it has one. */
+  error?: string;
 }
 
 /** The instance status body as the engine reads it. The protocol sends `state` as
  *  `{current, previous, entered_at}`; a bare state string is accepted too. */
-export function toSnapshot(data: { state?: unknown; outputs?: unknown } | undefined): ActionSnapshot {
+export function toSnapshot(data: { state?: unknown; outputs?: unknown; error?: unknown } | undefined): ActionSnapshot {
   const raw = data?.state;
   const state = typeof raw === 'string' ? raw
     : raw && typeof raw === 'object' && typeof (raw as { current?: unknown }).current === 'string'
       ? (raw as { current: string }).current : '';
-  return { state: state as ServerState, outputs: toNamePairs(data?.outputs) };
+  const snapshot: ActionSnapshot = { state: state as ServerState, outputs: toNamePairs(data?.outputs) };
+  const error = typeof data?.error === 'string' ? data.error.trim() : '';
+  if (error) snapshot.error = error;
+  return snapshot;
 }
 
 export interface ActionCapability {
@@ -314,7 +319,7 @@ export class ActionClient {
     if (resp.status !== 200) {
       throw new ActionStatusFailed(resp.status, `action getInstance failed (${resp.status}): ${await this.bodyOrRefusal(resp, serverUri)}`);
     }
-    const json = (await resp.json()) as { data?: { state?: unknown; outputs?: unknown } };
+    const json = (await resp.json()) as { data?: { state?: unknown; outputs?: unknown; error?: unknown } };
     return toSnapshot(json.data);
   }
 

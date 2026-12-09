@@ -277,6 +277,67 @@ test('ABORTED terminal routes through the matching TRY ABORT catch', async () =>
   await close();
 });
 
+// ── a failed action's own message reaches the CATCH ──
+
+test("a failed action's own error text is the CATCH's Message", async () => {
+  const { db, close } = await makeTestDb();
+  stub = startStubActionServer(0);
+  const clock = makeClock();
+  const { deps } = makeHttpDeps(stub, clock);
+
+  const spec = tryCatchActionSpec('ABORT');
+  spec.oid = 'wf-tc-abort-message';
+  spec.value_property_specifications[0].entries.push({ name: 'Message', value: '' });
+  const c1 = spec.steps.find(s => s.oid === 'c1') as unknown as { output_parameter_specifications: Array<{ id: string; target: string }> };
+  c1.output_parameter_specifications.push({ id: 'Message', target: 'FailureContext.Message' });
+  const wi = await seedQueued(db, spec, spec.oid);
+  await pumpUntilQuiet(db, deps);
+
+  const invoked = await stepRow(db, wi.id, 'act');
+  await sleep(100);
+  stub.control.setError(invoked.actionInstanceId, "RUNTIME_ERROR: No lot 'NO-SUCH-LOT'");
+  stub.control.advance(invoked.actionInstanceId, 'ABORTED');
+
+  await vi.waitFor(async () => {
+    const inst = await instanceRow(db, wi.id);
+    expect(inst.status).toBe('aborted');
+  }, { timeout: 2000, interval: 20 });
+
+  const inst = await instanceRow(db, wi.id);
+  expect(inst.propertyStore).toMatchObject({ 'FailureContext.Mode': 'ABORT', 'FailureContext.Message': "RUNTIME_ERROR: No lot 'NO-SUCH-LOT'" });
+
+  await close();
+});
+
+test('a failed action with no error text keeps the default message', async () => {
+  const { db, close } = await makeTestDb();
+  stub = startStubActionServer(0);
+  const clock = makeClock();
+  const { deps } = makeHttpDeps(stub, clock);
+
+  const spec = tryCatchActionSpec('ABORT');
+  spec.oid = 'wf-tc-abort-default';
+  spec.value_property_specifications[0].entries.push({ name: 'Message', value: '' });
+  const c1 = spec.steps.find(s => s.oid === 'c1') as unknown as { output_parameter_specifications: Array<{ id: string; target: string }> };
+  c1.output_parameter_specifications.push({ id: 'Message', target: 'FailureContext.Message' });
+  const wi = await seedQueued(db, spec, spec.oid);
+  await pumpUntilQuiet(db, deps);
+
+  const invoked = await stepRow(db, wi.id, 'act');
+  await sleep(100);
+  stub.control.advance(invoked.actionInstanceId, 'ABORTED');
+
+  await vi.waitFor(async () => {
+    const inst = await instanceRow(db, wi.id);
+    expect(inst.status).toBe('aborted');
+  }, { timeout: 2000, interval: 20 });
+
+  const inst = await instanceRow(db, wi.id);
+  expect(inst.propertyStore).toMatchObject({ 'FailureContext.Mode': 'ABORT', 'FailureContext.Message': 'action aborted' });
+
+  await close();
+});
+
 // ── timeout -> stub received ABORT command, TRY TIMEOUT catch taken ──
 
 test('timeout past action_proxy_config.timeout_ms sends best-effort ABORT and routes through TRY TIMEOUT', async () => {

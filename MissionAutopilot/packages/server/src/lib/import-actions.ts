@@ -18,21 +18,30 @@
  *
  * The one rule: a re-import never wipes authored state code.
  *
- *   1. Match by oid — first inside the environment, then anywhere (the old
- *      upsert moved an action whose oid lives in another environment; keep
- *      that instead of failing the upload on the primary key). A matched
- *      action is updated in place; its code, console timeout and instance
- *      history are untouched.
+ * Environments share actions: one action oid is one row with one set of code
+ * versions, and any number of environments include it (environment_actions).
+ * Saving code for a shared action changes it for every environment.
+ *
+ *   1. Match by oid — first inside the environment, then anywhere. A match
+ *      found in another environment is SHARED: this environment is linked to
+ *      the same row, which keeps its home environment. A matched action is
+ *      updated in place; its code, console timeout and instance history are
+ *      untouched.
  *   2. Otherwise match by name (`local_id`) inside the environment — Designer
  *      emits a NEW oid for the same action after "Create New Version" or a
- *      delete-and-recreate. The existing row is re-keyed to the incoming oid:
- *      code versions, instances, execution_log and the timeout follow it.
+ *      delete-and-recreate. When only this environment includes the existing
+ *      row, it is re-keyed to the incoming oid: code versions, instances,
+ *      execution_log and the timeout follow it. When other environments
+ *      still include it under the old oid, they keep it untouched: the
+ *      incoming oid is created for this environment with a copy of the old
+ *      row's active code and timeout, and this environment drops the old one.
  *      The fallback only fires when the name is unambiguous on both sides.
- *   3. Anything else is created.
- *   4. Existing actions the package no longer contains: deleted when they
- *      have neither code nor a running instance (with their terminal
- *      instance rows — the FK has no cascade); otherwise kept and stamped
- *      `orphaned_at`.
+ *   3. Anything else is created, with this environment as its home.
+ *   4. Existing actions the package no longer contains: when another
+ *      environment still includes one, only this environment's link is
+ *      removed. Otherwise deleted when they have neither code nor a running
+ *      instance (with their terminal instance rows — the FK has no cascade);
+ *      otherwise kept and stamped `orphaned_at`.
  *
  * A matched or re-keyed action that already has code gets a
  * `signature_change` flag when the incoming input/output signature differs
@@ -104,6 +113,17 @@ function packageFields(incoming: ActionInput): ActionInput {
   return fields
 }
 
+/**
+ * The fields an update of an EXISTING action takes from a package: the
+ * package fields without `environment_oid` — an import includes an action
+ * in an environment (a link), it never moves the action's home.
+ */
+function updateFields(incoming: ActionInput): Partial<ActionInput> {
+  const fields: Partial<ActionInput> = packageFields(incoming)
+  delete fields.environment_oid
+  return fields
+}
+
 async function signatureFlagFor(
   repos: ImportRepos,
   existing: Action,
@@ -143,11 +163,45 @@ async function updateMatched(
 ): Promise<SignatureChange | null> {
   const flag = await signatureFlagFor(repos, existing, incoming, now, carriesCode)
   await repos.actions.update(existing.oid, {
-    ...packageFields(incoming),
+    ...updateFields(incoming),
     signature_change: flag,
     orphaned_at: null,
   })
   return flag
+}
+
+/**
+ * Name fallback for an action other environments still include under its old
+ * oid: they keep it as it is. The incoming oid becomes a new action for this
+ * environment, starting from the old one's active code and console timeout;
+ * this environment stops including the old one.
+ */
+async function splitShared(
+  repos: ImportRepos,
+  environmentOid: string,
+  existing: Action,
+  incoming: ActionInput
+): Promise<void> {
+  await repos.actions.create({
+    ...packageFields(incoming),
+    environment_oid: environmentOid,
+    timeout_seconds: existing.timeout_seconds,
+  })
+  for (const version of await repos.codeVersions.getAllActiveVersions(existing.oid)) {
+    await repos.codeVersions.saveAndActivate({
+      action_oid: incoming.oid,
+      state: version.state,
+      source_code: version.source_code,
+      created_by: version.created_by,
+      description: version.description,
+    })
+  }
+  await repos.actions.unlinkEnvironment(environmentOid, existing.oid)
+}
+
+/** True when an environment other than `environmentOid` includes the action. */
+function sharedBeyond(action: Action, environmentOid: string): boolean {
+  return action.environment_oids.some((oid) => oid !== environmentOid)
 }
 
 async function rekey(
@@ -236,7 +290,7 @@ export async function syncEnvironmentActions(
   for (const action of incoming) {
     if (seen.has(action.oid)) {
       // A package listing the same oid twice: last one wins, as upsert did.
-      await repos.actions.update(action.oid, packageFields(action))
+      await repos.actions.update(action.oid, updateFields(action))
       continue
     }
     seen.add(action.oid)
@@ -246,7 +300,8 @@ export async function syncEnvironmentActions(
     const byOid = matchedByOid.get(action.oid)
     if (byOid) {
       const flag = await updateMatched(repos, byOid, action, now, carriesCode)
-      if (byOid.environment_oid !== environmentOid) diff.added.push(action.local_id)
+      const linked = await repos.actions.linkEnvironment(environmentOid, action.oid)
+      if (linked) diff.added.push(action.local_id)
       else if (byOid.version !== action.version) diff.modified.push(action.local_id)
       if (flag) diff.signature_changed.push(action.local_id)
       continue
@@ -254,18 +309,29 @@ export async function syncEnvironmentActions(
 
     const byName = rekeySource.get(action.oid)
     if (byName) {
+      if (sharedBeyond(byName, environmentOid)) {
+        await splitShared(repos, environmentOid, byName, action)
+        diff.rekeyed.push(action.local_id)
+        continue
+      }
       const flag = await rekey(repos, byName, action, now, carriesCode)
       diff.rekeyed.push(action.local_id)
       if (flag) diff.signature_changed.push(action.local_id)
       continue
     }
 
-    await repos.actions.create(packageFields(action))
+    await repos.actions.create({ ...packageFields(action), environment_oid: environmentOid })
     diff.added.push(action.local_id)
   }
 
   for (const row of existing) {
     if (matchedExistingOids.has(row.oid) || rekeyedExistingOids.has(row.oid)) continue
+    if (sharedBeyond(row, environmentOid)) {
+      // Another environment still includes it: this one just stops.
+      await repos.actions.unlinkEnvironment(environmentOid, row.oid)
+      diff.removed.push(row.local_id)
+      continue
+    }
     const hasCode = (await repos.codeVersions.countByAction(row.oid)) > 0
     if (hasCode || (await hasActiveInstance(repos, row.oid))) {
       if (!row.orphaned_at) await repos.actions.update(row.oid, { orphaned_at: now })
@@ -306,6 +372,10 @@ export async function importAction(
   const byOid = await repos.actions.findByOid(incoming.oid)
   if (byOid) {
     const flag = await updateMatched(repos, byOid, incoming, now, carriesCode)
+    // Include it in the package's environment too, when that one exists.
+    if (incoming.environment_oid) {
+      await repos.actions.linkEnvironment(incoming.environment_oid, incoming.oid)
+    }
     return { created: false, rekeyedFrom: null, signatureChanged: flag !== null }
   }
   if (incoming.environment_oid) {
@@ -314,6 +384,10 @@ export async function importAction(
     )
     if (sameName.length === 1) {
       const source = sameName[0]!
+      if (sharedBeyond(source, incoming.environment_oid)) {
+        await splitShared(repos, incoming.environment_oid, source, incoming)
+        return { created: false, rekeyedFrom: source.oid, signatureChanged: false }
+      }
       const flag = await rekey(repos, source, incoming, now, carriesCode)
       return { created: false, rekeyedFrom: source.oid, signatureChanged: flag !== null }
     }

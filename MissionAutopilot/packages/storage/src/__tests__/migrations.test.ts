@@ -153,7 +153,11 @@ describe('runMigrations', () => {
   })
 
   it('the exported migration list is ordered and starts with the initial schema', () => {
-    expect(migrations.map((m) => m.name)).toEqual(['001-initial-schema', '002-action-import-flags'])
+    expect(migrations.map((m) => m.name)).toEqual([
+      '001-initial-schema',
+      '002-action-import-flags',
+      '003-environment-actions',
+    ])
   })
 
   it('seeds 5 default settings with correct keys', async () => {
@@ -207,40 +211,65 @@ describe('runMigrations', () => {
     expect((res.rows[0] as { cnt: number }).cnt).toBe(1)
   })
 
-  it('cascades deletes: deleting an environment removes its actions and code_versions', async () => {
+  it('deleting an environment removes its links but never an action (routes clean up)', async () => {
     testDb = await createTestDb()
 
     await testDb.query(
       `INSERT INTO environments (oid, local_id, version, last_modified_date, schema_version, imported_at, source_filename)
        VALUES ('env-1', 'TestEnv', '1.0', '2026-01-01T00:00:00Z', '4.0', '2026-01-01T00:00:00Z', 'test.WFenvir')`
     )
-
     await testDb.query(
       `INSERT INTO actions (oid, environment_oid, local_id, version, last_modified_date, action_visibility)
        VALUES ('act-1', 'env-1', 'TestAction', '1.0', '2026-01-01T00:00:00Z', 'opaque')`
     )
-
+    await testDb.query(
+      `INSERT INTO environment_actions (environment_oid, action_oid) VALUES ('env-1', 'act-1')`
+    )
     await testDb.query(
       `INSERT INTO code_versions (id, action_oid, state, version_number, source_code, created_at)
        VALUES ('cv-1', 'act-1', 'EXECUTING', 1, 'pass', '2026-01-01T00:00:00Z')`
     )
 
-    // Delete the environment
     await testDb.query(`DELETE FROM environments WHERE oid = 'env-1'`)
 
-    // Action should be gone (CASCADE from environment -> actions)
+    const links = await testDb.query('SELECT COUNT(*)::int AS cnt FROM environment_actions')
+    expect((links.rows[0] as { cnt: number }).cnt).toBe(0)
     const actionRes = await testDb.query(
       'SELECT COUNT(*)::int AS cnt FROM actions WHERE oid = $1',
       ['act-1']
     )
-    expect((actionRes.rows[0] as { cnt: number }).cnt).toBe(0)
+    expect((actionRes.rows[0] as { cnt: number }).cnt).toBe(1)
 
-    // Code version should be gone (CASCADE from actions -> code_versions)
+    // Deleting the action still cascades to its code versions.
+    await testDb.query(`DELETE FROM actions WHERE oid = 'act-1'`)
     const cvRes = await testDb.query(
       'SELECT COUNT(*)::int AS cnt FROM code_versions WHERE id = $1',
       ['cv-1']
     )
     expect((cvRes.rows[0] as { cnt: number }).cnt).toBe(0)
+  })
+
+  it('003 links every existing action to its environment', async () => {
+    const raw = rawPGliteDb()
+    pglite = raw.pglite
+    await runMigrations(raw.q, migrations.slice(0, 2))
+    await raw.q.query(
+      `INSERT INTO environments (oid, local_id, version, last_modified_date, schema_version, imported_at, source_filename)
+       VALUES ('env-1', 'TestEnv', '1.0', '2026-01-01T00:00:00Z', '4.0', '2026-01-01T00:00:00Z', 'test.WFenvir')`
+    )
+    await raw.q.query(
+      `INSERT INTO actions (oid, environment_oid, local_id, version, last_modified_date, action_visibility)
+       VALUES ('act-1', 'env-1', 'A', '1.0', '2026-01-01T00:00:00Z', 'opaque'),
+              ('act-2', 'env-1', 'B', '1.0', '2026-01-01T00:00:00Z', 'opaque')`
+    )
+    await runMigrations(raw.q, migrations)
+    const res = await raw.q.query(
+      'SELECT environment_oid, action_oid FROM environment_actions ORDER BY action_oid'
+    )
+    expect(res.rows).toEqual([
+      { environment_oid: 'env-1', action_oid: 'act-1' },
+      { environment_oid: 'env-1', action_oid: 'act-2' },
+    ])
   })
 
   it('does NOT cascade delete instances when environment is deleted', async () => {

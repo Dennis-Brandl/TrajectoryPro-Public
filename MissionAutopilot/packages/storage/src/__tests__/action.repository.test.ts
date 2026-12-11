@@ -240,13 +240,91 @@ describe('ActionRepository', () => {
     })
   })
 
-  describe('cascade from environment delete', () => {
-    it('delete parent environment removes action', async () => {
-      await repo.create(makeActionInput())
-      await envRepo.delete('env-parent-001')
+  describe('shared between environments', () => {
+    const OTHER_ENV: EnvironmentInput = {
+      ...TEST_ENV_INPUT,
+      oid: 'env-other-002',
+      local_id: 'OtherEnv',
+      source_filename: 'OtherEnv.WFenvir',
+    }
 
-      const found = await repo.findByOid('act-test-001')
-      expect(found).toBeNull()
+    it('create links the action to its home environment', async () => {
+      const action = await repo.create(makeActionInput())
+      expect(action.environment_oids).toEqual(['env-parent-001'])
+      expect(await repo.isInEnvironment('env-parent-001', 'act-test-001')).toBe(true)
+    })
+
+    it('create refuses an environment that does not exist', async () => {
+      await expect(
+        repo.create(makeActionInput({ environment_oid: 'env-missing' }))
+      ).rejects.toThrow(/Environment not found/)
+    })
+
+    it('one action row is listed under every environment that includes it', async () => {
+      await envRepo.create(OTHER_ENV)
+      await repo.create(makeActionInput())
+      expect(await repo.linkEnvironment('env-other-002', 'act-test-001')).toBe(true)
+      expect(await repo.linkEnvironment('env-other-002', 'act-test-001')).toBe(false)
+
+      expect((await repo.findByEnvironment('env-parent-001')).map((a) => a.oid)).toEqual([
+        'act-test-001',
+      ])
+      expect((await repo.findByEnvironment('env-other-002')).map((a) => a.oid)).toEqual([
+        'act-test-001',
+      ])
+      expect(await repo.countByEnvironment('env-other-002')).toBe(1)
+      expect(await repo.count()).toBe(1)
+      const action = await repo.findByOid('act-test-001')
+      expect(action!.environment_oid).toBe('env-parent-001')
+      expect(action!.environment_oids).toEqual(['env-other-002', 'env-parent-001'])
+    })
+
+    it('unlinking the home environment re-homes the action to one that still includes it', async () => {
+      await envRepo.create(OTHER_ENV)
+      await repo.create(makeActionInput())
+      await repo.linkEnvironment('env-other-002', 'act-test-001')
+
+      expect(await repo.unlinkEnvironment('env-parent-001', 'act-test-001')).toEqual([
+        'env-other-002',
+      ])
+      const action = await repo.findByOid('act-test-001')
+      expect(action!.environment_oid).toBe('env-other-002')
+      expect(action!.environment_oids).toEqual(['env-other-002'])
+    })
+
+    it('deleting an environment keeps the action; deleteByEnvironment spares shared ones', async () => {
+      await envRepo.create(OTHER_ENV)
+      await repo.create(makeActionInput())
+      await repo.create(makeActionInput({ oid: 'act-only-here', local_id: 'OnlyHere' }))
+      await repo.linkEnvironment('env-other-002', 'act-test-001')
+
+      expect(await repo.deleteByEnvironment('env-parent-001')).toBe(1)
+      expect(await repo.findByOid('act-only-here')).toBeNull()
+      expect(await repo.findByOid('act-test-001')).not.toBeNull()
+    })
+
+    it('reassignEnvironment moves links and home to the re-keyed environment', async () => {
+      await envRepo.create(OTHER_ENV)
+      await repo.create(makeActionInput())
+      await repo.linkEnvironment('env-other-002', 'act-test-001')
+      await envRepo.create({ ...TEST_ENV_INPUT, oid: 'env-parent-v2' })
+
+      await repo.reassignEnvironment('env-parent-001', 'env-parent-v2')
+      const action = await repo.findByOid('act-test-001')
+      expect(action!.environment_oid).toBe('env-parent-v2')
+      expect(action!.environment_oids).toEqual(['env-other-002', 'env-parent-v2'])
+    })
+
+    it('upsert of an existing action adds the link and keeps the home', async () => {
+      await envRepo.create(OTHER_ENV)
+      await repo.create(makeActionInput())
+      const { action, created } = await repo.upsert(
+        makeActionInput({ environment_oid: 'env-other-002', version: '2.0.0' })
+      )
+      expect(created).toBe(false)
+      expect(action.version).toBe('2.0.0')
+      expect(action.environment_oid).toBe('env-parent-001')
+      expect(action.environment_oids).toEqual(['env-other-002', 'env-parent-001'])
     })
   })
 

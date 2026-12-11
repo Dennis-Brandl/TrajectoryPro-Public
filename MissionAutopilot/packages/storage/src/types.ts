@@ -62,6 +62,8 @@ export interface ActionRow {
   state: string
   signature_change: string | null
   orphaned_at: string | null
+  /** Aggregated from environment_actions by the repository's SELECT (absent on a bare row). */
+  environment_oids?: string[] | null
 }
 
 /**
@@ -161,7 +163,13 @@ export interface Environment {
 
 export interface Action {
   oid: string
+  /**
+   * Home environment: the one that first brought the action in. Kept for
+   * links and .WFaction exports; `environment_oids` is the full list.
+   */
   environment_oid: string
+  /** Every environment that includes this action (environment_actions), sorted. */
+  environment_oids: string[]
   local_id: string
   version: string
   last_modified_date: string

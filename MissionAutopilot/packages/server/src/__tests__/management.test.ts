@@ -947,6 +947,40 @@ describe('DELETE /management/v1/environments/:oid', () => {
     }
   }, 30000)
 
+  it('keeps a shared action, with its code, for the other environment (re-homed)', async () => {
+    const { app, manager, db, actionRepo, codeVersionRepo } = await createTestApp()
+    try {
+      const home = await seedEnvironment(db, { oid: 'env-home' })
+      const other = await seedEnvironment(db, { oid: 'env-other' })
+      await seedAction(db, home, { oid: 'act-shared' })
+      await seedAction(db, home, { oid: 'act-own' })
+      await actionRepo.linkEnvironment(other, 'act-shared')
+      await codeVersionRepo.saveAndActivate({
+        action_oid: 'act-shared',
+        state: 'EXECUTING',
+        source_code: 'print("shared")',
+      })
+
+      const res = await request(app).delete(`/management/v1/environments/${home}`)
+      expect(res.status).toBe(200)
+      expect(res.body.data.actions_removed).toBe(1)
+      expect(res.body.data.actions_kept_shared).toBe(1)
+
+      expect(await actionRepo.findByOid('act-own')).toBeNull()
+      const shared = await actionRepo.findByOid('act-shared')
+      expect(shared?.environment_oid).toBe(other)
+      expect(shared?.environment_oids).toEqual([other])
+      expect((await codeVersionRepo.getActive('act-shared', 'EXECUTING'))?.source_code).toBe(
+        'print("shared")'
+      )
+
+      const detail = await request(app).get('/management/v1/actions/act-shared')
+      expect(detail.body.data.environments).toEqual([{ oid: other, local_id: `Env-${other}` }])
+    } finally {
+      await manager.shutdown()
+    }
+  }, 30000)
+
   it('returns 404 for unknown environment OID', async () => {
     const { app, manager } = await createTestApp()
     try {

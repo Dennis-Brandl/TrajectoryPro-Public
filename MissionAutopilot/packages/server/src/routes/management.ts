@@ -1792,11 +1792,15 @@ export function createManagementRouter(deps: ManagementRouterDeps): Router {
         })
       }
 
-      // Check for active instances
+      // Check for active instances: this environment's own runs, and any run of an
+      // action only this environment includes (a shared action survives the delete).
       const actions = await actionRepo.findByEnvironment(oid)
       for (const action of actions) {
+        const ownAction = action.environment_oids.every((e) => e === oid)
         const instances = await instanceRepo.findByAction(action.oid)
-        const hasActive = instances.some((i) => i.completed_at === null)
+        const hasActive = instances.some(
+          (i) => i.completed_at === null && (ownAction || i.environment_oid === oid)
+        )
         if (hasActive) {
           return void res.status(409).json({
             error: {
@@ -1810,6 +1814,7 @@ export function createManagementRouter(deps: ManagementRouterDeps): Router {
 
       // Delete in transaction with explicit ordering
       let actionsRemoved = 0
+      let actionsKept = 0
       let codeVersionsRemoved = 0
       let instancesRemoved = 0
 
@@ -1819,26 +1824,42 @@ export function createManagementRouter(deps: ManagementRouterDeps): Router {
         // committed before this point (seen by the re-check) or waits for this delete.
         await q.query('SELECT 1 FROM environments WHERE oid = $1 FOR UPDATE', [oid])
         await q.query(
-          'SELECT oid FROM actions WHERE environment_oid = $1 ORDER BY oid FOR UPDATE',
+          `SELECT a.oid FROM actions a
+             JOIN environment_actions l ON l.action_oid = a.oid
+            WHERE l.environment_oid = $1 ORDER BY a.oid FOR UPDATE OF a`,
           [oid]
         )
         if (await repos.instances.hasActiveByEnvironment(oid)) return true
 
-        // Fetch action list before any deletions
+        // Fetch action list before any deletions. An action another environment
+        // also includes is shared: it stays, with its code, for that environment.
         const actionList = await repos.actions.findByEnvironment(oid)
+        const ownActions = actionList.filter((a) => a.environment_oids.every((e) => e === oid))
+        const sharedActions = actionList.filter((a) => a.environment_oids.some((e) => e !== oid))
+        for (const action of ownActions) {
+          if (await repos.instances.hasActiveByAction(action.oid)) return true
+        }
 
-        // Delete code versions for each action first
-        for (const action of actionList) {
+        // Delete code versions for each action this environment alone includes
+        for (const action of ownActions) {
           codeVersionsRemoved += await repos.codeVersions.deleteByAction(action.oid)
         }
 
         // instances.action_oid / instances.environment_oid have no ON DELETE CASCADE
         // (by spec — see migrations.test.ts "does NOT cascade delete instances").
         // Active instances were already rejected above (409); terminal records get cleaned
-        // up here so the action delete below doesn't trip the FK constraint.
+        // up here so the action and environment deletes below don't trip the FK constraints.
         instancesRemoved = await repos.instances.deleteByEnvironment(oid)
+        for (const action of ownActions) {
+          instancesRemoved += await repos.instances.deleteByAction(action.oid)
+        }
 
-        // Delete all actions for the environment
+        // Shared actions leave this environment (re-homed when it was their home);
+        // the rest are deleted.
+        for (const action of sharedActions) {
+          await repos.actions.unlinkEnvironment(oid, action.oid)
+        }
+        actionsKept = sharedActions.length
         actionsRemoved = await repos.actions.deleteByEnvironment(oid)
 
         // Delete the environment itself
@@ -1865,6 +1886,7 @@ export function createManagementRouter(deps: ManagementRouterDeps): Router {
           deleted: true,
           environment_oid: oid,
           actions_removed: actionsRemoved,
+          actions_kept_shared: actionsKept,
           code_versions_removed: codeVersionsRemoved,
           instances_removed: instancesRemoved,
         },
@@ -2003,9 +2025,15 @@ export function createManagementRouter(deps: ManagementRouterDeps): Router {
         })
       }
 
-      // Enrich with environment name
+      // Enrich with environment names: the home one, and every environment
+      // that includes the action (a shared action's code serves them all).
       const environment = await environmentRepo.findByOid(action.environment_oid)
       const environmentName = environment?.local_id ?? 'Unknown'
+      const environments: Array<{ oid: string; local_id: string }> = []
+      for (const envOid of action.environment_oids) {
+        const env = await environmentRepo.findByOid(envOid)
+        environments.push({ oid: envOid, local_id: env?.local_id ?? 'Unknown' })
+      }
 
       // Code summary
       const codeVersions = await codeVersionRepo.findByAction(oid)
@@ -2021,6 +2049,7 @@ export function createManagementRouter(deps: ManagementRouterDeps): Router {
         data: {
           ...action,
           environment_name: environmentName,
+          environments,
           code_summary: {
             states_with_code: statesWithCode,
             total_versions: totalVersions,

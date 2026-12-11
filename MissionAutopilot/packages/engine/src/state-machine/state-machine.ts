@@ -385,7 +385,9 @@ export class StateMachine {
       const action = await this.actionRepo.findByOid(instance.action_oid)
       if (action) {
         actionProps = flattenProperties(action.property_specifications)
-        const environment = await this.environmentRepo.findByOid(action.environment_oid)
+        // The instance's environment, not the action's home: a shared action
+        // reads the Action Properties of the environment that invoked it.
+        const environment = await this.environmentRepo.findByOid(instance.environment_oid)
         if (environment) {
           envProps = flattenProperties(environment.action_property_specifications)
         }
@@ -608,7 +610,9 @@ export class StateMachine {
       const action = await this.actionRepo.findByOid(instance.action_oid)
       if (action) {
         actionProps = flattenProperties(action.property_specifications)
-        const environment = await this.environmentRepo.findByOid(action.environment_oid)
+        // The instance's environment, not the action's home: a shared action
+        // reads the Action Properties of the environment that invoked it.
+        const environment = await this.environmentRepo.findByOid(instance.environment_oid)
         if (environment) {
           envProps = flattenProperties(environment.action_property_specifications)
         }

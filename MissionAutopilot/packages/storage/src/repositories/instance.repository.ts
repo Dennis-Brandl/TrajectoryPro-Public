@@ -258,6 +258,14 @@ export class InstanceRepository {
   }
 
   /** True when the environment has any instance that has not completed. */
+  async hasActiveByAction(actionOid: string): Promise<boolean> {
+    const res = await this.q.query(
+      'SELECT 1 FROM instances WHERE action_oid = $1 AND completed_at IS NULL LIMIT 1',
+      [actionOid]
+    )
+    return res.rows.length > 0
+  }
+
   async hasActiveByEnvironment(environmentOid: string): Promise<boolean> {
     const res = await this.q.query(
       'SELECT 1 FROM instances WHERE environment_oid = $1 AND completed_at IS NULL LIMIT 1',

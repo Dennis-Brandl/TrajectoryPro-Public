@@ -446,6 +446,21 @@ export class InstanceManager {
       action.input_parameter_specifications
     )
 
+    // 2b. The environment this run belongs to: the caller's, when it includes
+    //     the action (shared actions run with the caller's Action Properties);
+    //     otherwise the action's home environment.
+    let environmentOid = action.environment_oid
+    if (request.environment_oid && request.environment_oid !== action.environment_oid) {
+      if (action.environment_oids.includes(request.environment_oid)) {
+        environmentOid = request.environment_oid
+      } else {
+        console.warn(
+          `[invoke] Environment ${request.environment_oid} does not include action ` +
+            `${request.action_oid}; running it in its home environment ${action.environment_oid}`
+        )
+      }
+    }
+
     // 3. Pin active code versions at invocation time
     const pinnedVersions = await this.pinCodeVersions(request.action_oid)
 
@@ -455,7 +470,7 @@ export class InstanceManager {
     const instance = await this.instanceRepo.create({
       runtime_action_instance_id: 'placeholder', // Overridden by repo
       action_oid: request.action_oid,
-      environment_oid: action.environment_oid,
+      environment_oid: environmentOid,
       workflow_instance_id: request.workflow_instance_id,
       step_instance_id: request.step_instance_id,
       step_oid: request.step_oid,

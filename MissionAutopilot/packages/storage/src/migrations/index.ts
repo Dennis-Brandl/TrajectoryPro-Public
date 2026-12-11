@@ -15,6 +15,7 @@
 import type { Migration } from './runner.js'
 import { migration as initialSchema } from './001-initial-schema.js'
 import { migration as actionImportFlags } from './002-action-import-flags.js'
+import { migration as environmentActions } from './003-environment-actions.js'
 
 /** Every migration, in apply order. The single source of truth for runtime and tests. */
-export const migrations: Migration[] = [initialSchema, actionImportFlags]
+export const migrations: Migration[] = [initialSchema, actionImportFlags, environmentActions]

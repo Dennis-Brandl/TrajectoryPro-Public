@@ -223,40 +223,25 @@ describe('EnvironmentRepository', () => {
     })
   })
 
-  describe('cascade delete', () => {
-    it('deleting environment cascade-deletes its actions', async () => {
+  describe('delete', () => {
+    it('deleting an environment removes its action links, not the actions', async () => {
       await repo.create(makeEnvInput())
-      // Insert action directly via SQL to avoid needing ActionRepository
       await db.query(
         `INSERT INTO actions (oid, environment_oid, local_id, version, last_modified_date, action_visibility)
          VALUES ('act-001', 'env-test-001', 'TestAction', '1.0', '2026-01-01T00:00:00Z', 'opaque')`
       )
+      await db.query(
+        `INSERT INTO environment_actions (environment_oid, action_oid) VALUES ('env-test-001', 'act-001')`
+      )
 
       await repo.delete('env-test-001')
 
+      const links = await db.query('SELECT COUNT(*)::int AS cnt FROM environment_actions')
+      expect((links.rows[0] as { cnt: number }).cnt).toBe(0)
       const res = await db.query('SELECT COUNT(*)::int AS cnt FROM actions WHERE oid = $1', [
         'act-001',
       ])
-      expect((res.rows[0] as { cnt: number }).cnt).toBe(0)
-    })
-
-    it('deleting environment cascade-deletes actions AND their code_versions', async () => {
-      await repo.create(makeEnvInput())
-      await db.query(
-        `INSERT INTO actions (oid, environment_oid, local_id, version, last_modified_date, action_visibility)
-         VALUES ('act-002', 'env-test-001', 'AnotherAction', '1.0', '2026-01-01T00:00:00Z', 'opaque')`
-      )
-      await db.query(
-        `INSERT INTO code_versions (id, action_oid, state, version_number, source_code, created_at)
-         VALUES ('cv-001', 'act-002', 'EXECUTING', 1, 'pass', '2026-01-01T00:00:00Z')`
-      )
-
-      await repo.delete('env-test-001')
-
-      const res = await db.query('SELECT COUNT(*)::int AS cnt FROM code_versions WHERE id = $1', [
-        'cv-001',
-      ])
-      expect((res.rows[0] as { cnt: number }).cnt).toBe(0)
+      expect((res.rows[0] as { cnt: number }).cnt).toBe(1)
     })
   })
 

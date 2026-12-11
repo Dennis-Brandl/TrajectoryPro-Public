@@ -395,6 +395,10 @@ export default function ActionDetailPage() {
     environment_name,
     code_summary,
   } = data
+  const environments =
+    data.environments && data.environments.length > 0
+      ? data.environments
+      : [{ oid: environment_oid, local_id: environment_name }]
 
   function confirmClear() {
     if (!pendingClear || !data) return
@@ -433,11 +437,23 @@ export default function ActionDetailPage() {
           OID: {data.oid}
         </p>
         <p className="text-xs text-muted-foreground">
-          Environment:{' '}
-          <Link to={`/environments/${environment_oid}`} className="text-primary hover:underline">
-            {environment_name}
-          </Link>
+          {environments.length > 1 ? 'Environments' : 'Environment'}:{' '}
+          {environments.map((env, i) => (
+            <span key={env.oid}>
+              {i > 0 && ', '}
+              <Link to={`/environments/${env.oid}`} className="text-primary hover:underline">
+                {env.local_id}
+              </Link>
+            </span>
+          ))}
         </p>
+        {environments.length > 1 && (
+          <p className="text-xs text-muted-foreground" data-testid="shared-action-note">
+            Shared by {environments.length} environments. Its code is saved once, so a change
+            applies to all of them. Each run reads the Action Properties of the environment that
+            called it.
+          </p>
+        )}
         {code_summary.last_code_update && (
           <p className="text-xs text-muted-foreground">
             Last code update: {formatTimestamp(code_summary.last_code_update)}

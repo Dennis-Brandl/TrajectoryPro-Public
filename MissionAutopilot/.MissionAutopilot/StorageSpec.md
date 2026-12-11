@@ -49,12 +49,12 @@ CREATE TABLE environments (
 
 ### 1.2 Actions Table
 
-Stores Master Action Specifications, each linked to a parent environment, with a real foreign key and a per-action code timeout.
+Stores Master Action Specifications, one row per action OID, with a per-action code timeout. Environments share actions: which environments include an action is recorded in `environment_actions` (§1.2a). `environment_oid` is the action's **home** environment (the one that first brought it in); since migration 003 it has no foreign key, and deleting the home environment re-homes a shared action instead of deleting it.
 
 ```sql
 CREATE TABLE actions (
   oid text PRIMARY KEY,
-  environment_oid text NOT NULL REFERENCES environments(oid) ON DELETE CASCADE,
+  environment_oid text NOT NULL,            -- home environment (no FK since 003)
   local_id text NOT NULL,
   version text NOT NULL,
   last_modified_date text NOT NULL,
@@ -72,6 +72,21 @@ CREATE TABLE actions (
 
 CREATE INDEX idx_actions_environment ON actions(environment_oid);
 ```
+
+### 1.2a Environment Actions Table (migration 003)
+
+Which environments include which actions. One action can be included by any number of environments; its code versions belong to the action, so saving code changes it for all of them. At run time an instance records the environment that invoked it (`instances.environment_oid`), and its state code reads that environment's Action Properties.
+
+```sql
+CREATE TABLE environment_actions (
+  environment_oid text NOT NULL REFERENCES environments(oid) ON DELETE CASCADE,
+  action_oid text NOT NULL REFERENCES actions(oid) ON DELETE CASCADE,
+  PRIMARY KEY (environment_oid, action_oid)
+);
+CREATE INDEX idx_environment_actions_action ON environment_actions(action_oid);
+```
+
+Deleting an environment removes only its links. The delete route deletes the actions no other environment includes (with their code and terminal instances) and re-homes the rest.
 
 ### 1.3 Code Versions Table
 
@@ -403,7 +418,7 @@ Storage has two distinct test tiers, both under `packages/storage`:
 
 ## 10. Data Integrity Summary
 
-- **Foreign keys are real database constraints**, not an application-enforced `PRAGMA foreign_keys = ON` (SQLite required opting in per-connection; Postgres enforces `REFERENCES` unconditionally). `actions.environment_oid` and `code_versions.action_oid` are `ON DELETE CASCADE`; `instances.action_oid` / `instances.environment_oid` are plain (non-cascading) references — instance history is not silently deleted when its parent action or environment is removed.
+- **Foreign keys are real database constraints**, not an application-enforced `PRAGMA foreign_keys = ON` (SQLite required opting in per-connection; Postgres enforces `REFERENCES` unconditionally). `environment_actions` (both columns) and `code_versions.action_oid` are `ON DELETE CASCADE`; `actions.environment_oid` (the home environment) has no foreign key since migration 003; `instances.action_oid` / `instances.environment_oid` are plain (non-cascading) references — instance history is not silently deleted when its parent action or environment is removed.
 - **Lifecycle and enum-shaped columns are `CHECK`-constrained** at the schema level (`environments.state`, `actions.state`, `actions.action_visibility`, `instances.visibility`, `execution_log.final_status`, `settings.value_type`) — an invalid value is rejected by Postgres itself, not just by application validation.
 - **Cross-statement atomicity** goes through `withAtomic` (single-repository) or `createTransactionHelper` (cross-repository) — see §7. There is no SQLite-style `journal_mode = WAL` pragma to set; Postgres's write-ahead logging and MVCC are always on and require no per-connection configuration from this codebase.
 - Application-level validation errors (e.g. `SettingsRepository` rejecting a non-numeric value for a `number`-typed setting) raise `ValidationError` / `NotFoundError` (`packages/storage/src/errors.ts`), both subclasses of `StorageError` carrying a machine-readable `code`.

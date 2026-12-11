@@ -259,8 +259,14 @@ export interface ActionDetail {
   local_id: string
   version: string
   description: string | null
+  /** Home environment: the one that first brought the action in. */
   environment_oid: string
   environment_name: string
+  /**
+   * Every environment that includes this action. A shared action has one
+   * set of code; saving it changes the action for all of them.
+   */
+  environments?: Array<{ oid: string; local_id: string }>
   action_visibility: 'observable' | 'opaque'
   timeout_seconds: number | null
   input_parameter_specifications: InputParameterSpec[]

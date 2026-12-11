@@ -154,7 +154,8 @@ export function createProtocolRouter(
       const allActions = await actionRepo.findAll()
 
       const data = envs.map((env) => {
-        const actions = allActions.filter((a) => a.environment_oid === env.oid)
+        // A shared action is listed under every environment that includes it.
+        const actions = allActions.filter((a) => a.environment_oids.includes(env.oid))
         return {
           environment_oid: env.oid,
           environment_name: env.local_id,
@@ -232,6 +233,7 @@ export function createProtocolRouter(
     try {
       const result = await manager.invoke({
         action_oid: req.params.action_oid,
+        environment_oid: body.environment_oid as string,
         workflow_instance_id: body.workflow_instance_id as string,
         step_instance_id: body.step_instance_id as string,
         step_oid: body.step_oid as string,

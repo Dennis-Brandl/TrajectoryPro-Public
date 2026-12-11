@@ -47,7 +47,7 @@ interface StoredEnvironmentSpecification {
 
 ### 1.2 Master Action Specification
 
-Each included action from an environment is stored independently for direct lookup by `action_oid`:
+Each action is stored once, by `action_oid`, however many environments include it (the `environment_actions` link table — see `StorageSpec.md` §1.2a). Its code versions belong to the action, so a code change applies to every environment that includes it:
 
 ```typescript
 interface StoredActionSpecification {
@@ -58,8 +58,10 @@ interface StoredActionSpecification {
   last_modified_date: string // ISO 8601 from Trajectory MD
   description?: string
 
-  // Parent environment reference
-  environment_oid: string // Which environment this action belongs to
+  // Home environment (the one that first brought the action in)
+  environment_oid: string
+  // Every environment that includes this action
+  environment_oids: string[]
 
   // Action specifications
   input_parameter_specifications: ParameterSpecification[]
@@ -171,7 +173,7 @@ Created when a workflow client invokes an action via `POST /trajectory/v1/action
 interface RuntimeActionInstance {
   runtime_action_instance_id: string // Server-generated UUID
   action_oid: string // Master Action OID (immutable)
-  environment_oid: string // Parent environment OID (immutable)
+  environment_oid: string // Environment that invoked it (immutable); its Action Properties are the ones state code reads
   workflow_instance_id: string // From invoke request
   step_instance_id: string // From invoke request
   step_oid: string // From invoke request

@@ -33,6 +33,7 @@ import cors from 'cors'
 import request from 'supertest'
 import {
   ActionRepository,
+  CodeVersionRepository,
   EnvironmentRepository,
   InstanceRepository,
   SettingsRepository,
@@ -53,7 +54,7 @@ const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
 
 // sandbox_runner.py is at project root / packages/python-sidecar/
-const SCRIPT_PATH = path.resolve(__dirname, '../../../../python-sidecar/sandbox_runner.py')
+const SCRIPT_PATH = path.resolve(__dirname, '../../../python-sidecar/sandbox_runner.py')
 
 // ============================================================
 // Test app factory
@@ -488,6 +489,131 @@ describe('POST /trajectory/v1/actions/:action_oid/invoke', () => {
 // ============================================================
 // 4. Instance GET endpoint
 // ============================================================
+
+describe('an action shared by two environments', () => {
+  // One action row, included by env-a (its home) and env-b. Each environment
+  // carries its own MODE Action Property value.
+  async function seedShared(db: TestDb): Promise<void> {
+    const envRepo = new EnvironmentRepository(db)
+    const actionRepo = new ActionRepository(db)
+    for (const [oid, mode] of [
+      ['env-a', 'from-a'],
+      ['env-b', 'from-b'],
+    ] as const) {
+      await envRepo.create({
+        oid,
+        local_id: oid.toUpperCase(),
+        version: '1.0',
+        last_modified_date: new Date().toISOString(),
+        schema_version: '1.0',
+        action_property_specifications: [
+          { name: 'MODE', oid: `prop-${oid}`, entries: [{ name: 'Value', value: mode }] },
+        ],
+        value_property_specifications: [],
+        resource_property_specifications: [],
+        source_filename: `${oid}.WFenvir`,
+      })
+    }
+    await actionRepo.create({
+      oid: 'shared-001',
+      environment_oid: 'env-a',
+      local_id: 'Shared',
+      version: '1.0',
+      last_modified_date: new Date().toISOString(),
+      action_visibility: 'opaque',
+      input_parameter_specifications: [],
+      output_parameter_specifications: [{ name: 'mode' }],
+      property_specifications: [],
+    })
+    await actionRepo.linkEnvironment('env-b', 'shared-001')
+    await new CodeVersionRepository(db).saveAndActivate({
+      action_oid: 'shared-001',
+      state: 'IN_PROGRESS',
+      source_code:
+        "def execute(inputs, outputs, props, action_props):\n    outputs['mode'] = props['MODE']['Value']\n",
+    })
+  }
+
+  function invoke(app: express.Express, environmentOid: string) {
+    return request(app)
+      .post('/trajectory/v1/actions/shared-001/invoke')
+      .send({
+        environment_oid: environmentOid,
+        workflow_instance_id: 'wf-shared',
+        step_instance_id: `step-${environmentOid}`,
+        step_oid: 'step-oid-shared',
+        input_parameters: [],
+      })
+  }
+
+  async function settledOutput(repo: InstanceRepository, id: string): Promise<unknown> {
+    const deadline = Date.now() + 20_000
+    while (Date.now() < deadline) {
+      const inst = await repo.findById(id)
+      if (inst?.completed_at) {
+        expect({ state: inst.state, error: inst.error }).toEqual({
+          state: 'COMPLETED',
+          error: null,
+        })
+        const outputs = inst.output_parameters as Array<{ key: string; value: unknown }>
+        return outputs.find((o) => o.key === 'mode')?.value
+      }
+      await new Promise((r) => setTimeout(r, 50))
+    }
+    throw new Error(`instance ${id} did not finish`)
+  }
+
+  it('is listed under both environments in /capabilities', async () => {
+    const { app, manager, db } = await createTestApp()
+    try {
+      await seedShared(db)
+      const res = await request(app).get('/trajectory/v1/capabilities')
+      expect(res.status).toBe(200)
+      const envs = res.body.data.environments as Array<{
+        environment_oid: string
+        actions: Array<{ action_oid: string }>
+      }>
+      for (const oid of ['env-a', 'env-b']) {
+        const env = envs.find((e) => e.environment_oid === oid)
+        expect(env?.actions.map((a) => a.action_oid)).toEqual(['shared-001'])
+      }
+    } finally {
+      await manager.shutdown()
+    }
+  }, 30000)
+
+  it("runs the one code with the CALLING environment's Action Properties", async () => {
+    const { app, manager, db, instanceRepo } = await createTestApp()
+    try {
+      await seedShared(db)
+
+      const b = await invoke(app, 'env-b')
+      expect(b.status).toBe(201)
+      expect((await instanceRepo.findById(b.body.data.instance_id))?.environment_oid).toBe('env-b')
+      expect(await settledOutput(instanceRepo, b.body.data.instance_id)).toBe('from-b')
+
+      const a = await invoke(app, 'env-a')
+      expect(a.status).toBe(201)
+      expect(await settledOutput(instanceRepo, a.body.data.instance_id)).toBe('from-a')
+    } finally {
+      await manager.shutdown()
+    }
+  }, 60000)
+
+  it('falls back to the home environment when the caller names one that does not include it', async () => {
+    const { app, manager, db, instanceRepo } = await createTestApp()
+    try {
+      await seedShared(db)
+      const res = await invoke(app, 'env-unrelated')
+      expect(res.status).toBe(201)
+      expect((await instanceRepo.findById(res.body.data.instance_id))?.environment_oid).toBe(
+        'env-a'
+      )
+    } finally {
+      await manager.shutdown()
+    }
+  }, 30000)
+})
 
 describe('GET /trajectory/v1/instances/:id', () => {
   it('returns 200 with nested state shape after invoke', async () => {

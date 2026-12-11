@@ -75,6 +75,13 @@ export interface PropertySsePublisher {
 
 export interface InvokeRequest {
   action_oid: string
+  /**
+   * The calling workflow's environment. An action can be shared by several
+   * environments; the instance runs with the Action Properties of this one.
+   * Omitted, or naming an environment that does not include the action, the
+   * action's home environment is used.
+   */
+  environment_oid?: string
   workflow_instance_id: string
   step_instance_id: string
   step_oid: string

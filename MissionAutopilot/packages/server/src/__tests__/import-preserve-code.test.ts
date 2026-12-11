@@ -649,7 +649,7 @@ describe('import edge cases (review)', () => {
     await h.db.close()
   })
 
-  it('moves an action whose oid already lives in another environment instead of failing the upload', async () => {
+  async function seedOtherEnvWithMix(): Promise<void> {
     await h.environmentRepo.create({
       oid: 'env-other',
       local_id: 'Other',
@@ -674,13 +674,53 @@ describe('import edge cases (review)', () => {
       property_specifications: [],
     })
     await seedCode(h, 'a1', { EXECUTING: 'print("e")' })
+  }
+
+  it('shares an action whose oid already lives in another environment: one row, one code', async () => {
+    await seedOtherEnvWithMix()
 
     const res = await uploadEnvLibrary(h, [{ oid: 'a1', local_id: 'Mix' }])
 
     expect(res.body.data.diff).toMatchObject({ added: ['Mix'], rekeyed: [] })
-    expect((await h.actionRepo.findByOid('a1'))?.environment_oid).toBe(ENV_OID)
+    const action = await h.actionRepo.findByOid('a1')
+    expect(action?.environment_oid).toBe('env-other') // home unchanged
+    expect(action?.environment_oids).toEqual([ENV_OID, 'env-other'].sort())
+    expect(await h.actionRepo.count()).toBe(1)
     expect((await h.codeVersionRepo.getActive('a1', 'EXECUTING'))?.source_code).toBe('print("e")')
-    expect(await h.actionRepo.findByEnvironment('env-other')).toEqual([])
+    expect((await h.actionRepo.findByEnvironment('env-other')).map((a) => a.oid)).toEqual(['a1'])
+    expect((await h.actionRepo.findByEnvironment(ENV_OID)).map((a) => a.oid)).toEqual(['a1'])
+
+    // A second upload of the same package changes nothing.
+    const again = await uploadEnvLibrary(h, [{ oid: 'a1', local_id: 'Mix' }])
+    expect(again.body.data.diff).toMatchObject({ added: [], removed: [], orphaned: [] })
+  })
+
+  it('a shared action dropped from one environment only leaves that environment', async () => {
+    await seedOtherEnvWithMix()
+    await uploadEnvLibrary(h, [{ oid: 'a1', local_id: 'Mix' }])
+
+    const res = await uploadEnvLibrary(h, [])
+
+    expect(res.body.data.diff).toMatchObject({ removed: ['Mix'], orphaned: [] })
+    const action = await h.actionRepo.findByOid('a1')
+    expect(action?.environment_oids).toEqual(['env-other'])
+    expect(action?.orphaned_at).toBeNull()
+    expect((await h.codeVersionRepo.getActive('a1', 'EXECUTING'))?.source_code).toBe('print("e")')
+  })
+
+  it('a re-keyed shared action keeps the old oid for the other environment and copies the code', async () => {
+    await seedOtherEnvWithMix()
+    await uploadEnvLibrary(h, [{ oid: 'a1', local_id: 'Mix' }])
+
+    // Designer "Create New Version": same name, new oid, in this environment only.
+    const res = await uploadEnvLibrary(h, [{ oid: 'a2', local_id: 'Mix' }])
+
+    expect(res.body.data.diff).toMatchObject({ rekeyed: ['Mix'], removed: [], orphaned: [] })
+    expect((await h.actionRepo.findByOid('a1'))?.environment_oids).toEqual(['env-other'])
+    expect((await h.codeVersionRepo.getActive('a1', 'EXECUTING'))?.source_code).toBe('print("e")')
+    const a2 = await h.actionRepo.findByOid('a2')
+    expect(a2?.environment_oids).toEqual([ENV_OID])
+    expect((await h.codeVersionRepo.getActive('a2', 'EXECUTING'))?.source_code).toBe('print("e")')
   })
 
   it('keeps a code-less orphan that still has a running instance instead of deleting rows under the engine', async () => {

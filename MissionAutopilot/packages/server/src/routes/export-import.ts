@@ -207,7 +207,9 @@ export function createExportImportRouter(deps: ExportImportRouterDeps): Router {
       const environments = await environmentRepo.findAll()
       const settings = (await settingsRepo.getAll()).filter((s) => s.key !== 'api_key')
 
-      let totalActions = 0
+      // A shared action is listed under every environment that includes it,
+      // but counted — and its code written — once.
+      const exportedActionOids = new Set<string>()
       let totalCodeFiles = 0
 
       const zip = new JSZip()
@@ -218,7 +220,6 @@ export function createExportImportRouter(deps: ExportImportRouterDeps): Router {
       // Environments (with included actions in .WFenvir shape)
       for (const env of environments) {
         const actions = await actionRepo.findByEnvironment(env.oid)
-        totalActions += actions.length
 
         const envJson = {
           oid: env.oid,
@@ -255,6 +256,8 @@ export function createExportImportRouter(deps: ExportImportRouterDeps): Router {
 
         // Active code per action
         for (const action of actions) {
+          if (exportedActionOids.has(action.oid)) continue
+          exportedActionOids.add(action.oid)
           const allVersions = await codeVersionRepo.findByAction(action.oid)
           const activeVersions = allVersions.filter((v) => v.is_active)
           for (const v of activeVersions) {
@@ -270,7 +273,7 @@ export function createExportImportRouter(deps: ExportImportRouterDeps): Router {
         exported_at: new Date().toISOString(),
         container_version: CONTAINER_VERSION,
         environment_count: environments.length,
-        action_count: totalActions,
+        action_count: exportedActionOids.size,
         code_file_count: totalCodeFiles,
       }
       zip.file('manifest.json', JSON.stringify(manifest, null, 2))
@@ -620,7 +623,9 @@ export function createExportImportRouter(deps: ExportImportRouterDeps): Router {
               const includedActions =
                 (data.included_actions as Array<Record<string, unknown>>) ?? []
               for (const act of includedActions) {
-                await repos.actions.upsert({
+                // A shared action appears under each environment that includes it:
+                // the first creates it, the rest add their environment to it.
+                const { created } = await repos.actions.upsert({
                   oid: act.oid as string,
                   environment_oid: data.oid as string,
                   local_id: act.local_id as string,
@@ -635,7 +640,7 @@ export function createExportImportRouter(deps: ExportImportRouterDeps): Router {
                   property_specifications: (act.property_specifications as unknown[]) ?? [],
                   timeout_seconds: (act.timeout_seconds as number | null) ?? null,
                 })
-                actionsImported++
+                if (created) actionsImported++
               }
             }
 

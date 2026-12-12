@@ -15,7 +15,7 @@
 import { and, desc, eq, gte, ilike, inArray, isNotNull, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import { unionAll } from 'drizzle-orm/pg-core';
 import { runtimeHistory, scheduleHistory, scheduleItemRun, type RuntimeFinalState } from '../db/schema/index.js';
-import { summaryOf, type ScheduleHistorySummary } from '../scheduling/history.js';
+import { summaryOf, getScheduleHistoryDetail, type ScheduleHistorySummary, type ScheduleHistoryDetail } from '../scheduling/history.js';
 import { stepSignature, stepRun, runtimeControlEvent } from '../db/schema/execution.js';
 import { appUser } from '../db/schema/identity.js';
 import { listStepRuns, deleteStepRunsForInstances, type StepRunView } from './step-runs.js';
@@ -297,4 +297,75 @@ export async function historyRowGate(db: Db, id: string): Promise<{ workCenterId
   const [row] = await db.select({ workCenterId: runtimeHistory.workCenterId }).from(runtimeHistory)
     .where(eq(runtimeHistory.id, id));
   return row;
+}
+
+// ------------------------------------------------------------------------------ export reads
+
+export const HISTORY_EXPORT_BATCH_SIZE = 100;
+
+function assertExportFilter(f: RuntimeHistoryFilter): void {
+  if (f.workCenterId !== undefined && f.orphansOnly) {
+    throw new DaoError('HISTORY_FILTER_INVALID', 'workCenterId and orphansOnly are mutually exclusive');
+  }
+}
+
+/** How many workflow runs and schedule passes a History download would hold. The filters are the
+ *  History list's; as on the list, a state filter leaves the passes out. */
+export async function countHistoryExport(
+  db: Db, f: RuntimeHistoryFilter,
+): Promise<{ workflowRuns: number; schedulePasses: number }> {
+  assertExportFilter(f);
+  const wfConds = filterConds(f);
+  const workflowRuns = (await db.select({ n: sql<number>`count(*)::int` }).from(runtimeHistory)
+    .where(wfConds.length ? and(...wfConds) : undefined))[0]!.n;
+  if (f.finalState !== undefined) return { workflowRuns, schedulePasses: 0 };
+  const passConds = scheduleFilterConds(f);
+  const schedulePasses = (await db.select({ n: sql<number>`count(*)::int` }).from(scheduleHistory)
+    .where(passConds.length ? and(...passConds) : undefined))[0]!.n;
+  return { workflowRuns, schedulePasses };
+}
+
+/**
+ * Every workflow run a filter matches, as the full record the detail read gives, newest finished
+ * first. The matching ids are listed once and the records are then read a batch at a time, so a
+ * download of any size holds one batch in memory. Paging on `finished_at` itself would not do:
+ * Postgres keeps microseconds and a JS Date does not, so a row could be skipped or repeated. A run
+ * deleted after the ids were listed is left out.
+ */
+export async function* iterateRuntimeHistoryDetails(
+  db: Db, f: RuntimeHistoryFilter, batchSize: number = HISTORY_EXPORT_BATCH_SIZE,
+): AsyncGenerator<RuntimeHistoryDetail> {
+  assertExportFilter(f);
+  const conds = filterConds(f);
+  const ids = (await db.select({ id: runtimeHistory.id }).from(runtimeHistory)
+    .where(conds.length ? and(...conds) : undefined)
+    .orderBy(desc(runtimeHistory.finishedAt), runtimeHistory.id)).map((r) => r.id);
+  const size = Math.max(1, Math.floor(batchSize));
+  for (let i = 0; i < ids.length; i += size) {
+    // One record at a time: a batch read all at once would queue hundreds of queries on the pool.
+    for (const id of ids.slice(i, i + size)) {
+      const detail = await getRuntimeHistoryDetail(db, id);
+      if (detail) yield detail;
+    }
+  }
+}
+
+/** Every completed schedule pass a filter matches, as the full record, newest finished first.
+ *  Nothing under a state filter: a pass has no single ending. */
+export async function* iterateScheduleHistoryDetails(
+  db: Db, f: RuntimeHistoryFilter, batchSize: number = HISTORY_EXPORT_BATCH_SIZE,
+): AsyncGenerator<ScheduleHistoryDetail> {
+  assertExportFilter(f);
+  if (f.finalState !== undefined) return;
+  const conds = scheduleFilterConds(f);
+  const ids = (await db.select({ id: scheduleHistory.id }).from(scheduleHistory)
+    .where(conds.length ? and(...conds) : undefined)
+    .orderBy(desc(scheduleHistory.finishedAt), scheduleHistory.id)).map((r) => r.id);
+  const size = Math.max(1, Math.floor(batchSize));
+  for (let i = 0; i < ids.length; i += size) {
+    for (const id of ids.slice(i, i + size)) {
+      const detail = await getScheduleHistoryDetail(db, id);
+      if (detail) yield detail;
+    }
+  }
 }

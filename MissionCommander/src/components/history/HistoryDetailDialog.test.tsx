@@ -23,6 +23,7 @@ import type { RuntimeHistoryDetail, MePrincipal, StepSignatureView } from '@/lib
 import { HistoryDetailDialog } from './HistoryDetailDialog';
 import { renderRecordPdf } from './record/record-pdf';
 import { buildRecordModel } from './record/record-model';
+import { downloadRunJson } from './record/history-json';
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('./record/record-model', () => ({
@@ -30,6 +31,7 @@ vi.mock('./record/record-model', () => ({
   pdfFileName: vi.fn(() => 'RW-7 - Pizza Order.pdf'),
 }));
 vi.mock('./record/record-pdf', () => ({ renderRecordPdf: vi.fn() }));
+vi.mock('./record/history-json', () => ({ downloadRunJson: vi.fn() }));
 vi.mock('@/lib/api/runtime-history', () => ({
   runtimeHistory: { detail: vi.fn(), remove: vi.fn() },
 }));
@@ -67,6 +69,7 @@ const PLAIN: MePrincipal = {
 beforeEach(() => {
   vi.mocked(renderRecordPdf).mockReset();
   vi.mocked(buildRecordModel).mockClear();
+  vi.mocked(downloadRunJson).mockReset();
   vi.mocked(toast.error).mockClear();
   usePrincipalStore.getState().setPrincipal(ADMIN);
 });
@@ -294,6 +297,31 @@ describe('HistoryDetailDialog — Download PDF', () => {
     await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
     expect(buildRecordModel).toHaveBeenCalledTimes(1);
     expect(await screen.findByRole('button', { name: 'Download PDF' })).toBeEnabled();
+  });
+});
+
+describe('HistoryDetailDialog — Download JSON', () => {
+  it('shows Download JSON right after Download PDF', async () => {
+    await renderDialog(detail());
+    const pdf = screen.getByRole('button', { name: 'Download PDF' });
+    const json = screen.getByRole('button', { name: 'Download JSON' });
+    expect(pdf.nextElementSibling).toBe(json);
+  });
+
+  it('saves the loaded record', async () => {
+    const d = detail();
+    await renderDialog(d);
+    await userEvent.click(screen.getByRole('button', { name: 'Download JSON' }));
+    expect(downloadRunJson).toHaveBeenCalledTimes(1);
+    expect(downloadRunJson).toHaveBeenCalledWith(d, 'admin');
+  });
+
+  it('a failed JSON save toasts "Could not create the JSON file"', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(downloadRunJson).mockImplementation(() => { throw new Error('boom'); });
+    await renderDialog(detail());
+    await userEvent.click(screen.getByRole('button', { name: 'Download JSON' }));
+    expect(toast.error).toHaveBeenCalledWith('Could not create the JSON file');
   });
 });
 

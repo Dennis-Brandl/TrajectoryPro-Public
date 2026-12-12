@@ -13,7 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, cleanup, waitFor, act } from '@testing-library/react';
+import { render, screen, cleanup, waitFor, act, within, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { runtimeHistory } from '@/lib/api/runtime-history';
 import { workCenters } from '@/lib/api/work-centers';
@@ -22,7 +22,10 @@ import type { HistoryEntry, RuntimeHistoryDetail, MePrincipal, WcNode } from '@/
 import { HistoryPage } from './HistoryPage';
 
 vi.mock('@/lib/api/runtime-history', () => ({
-  runtimeHistory: { listAll: vi.fn(), detail: vi.fn(), remove: vi.fn(), purgeCount: vi.fn(), purge: vi.fn() },
+  runtimeHistory: {
+    listAll: vi.fn(), detail: vi.fn(), remove: vi.fn(), purgeCount: vi.fn(), purge: vi.fn(),
+    exportCount: vi.fn(), exportUrl: vi.fn(),
+  },
 }));
 vi.mock('@/lib/api/runtime-workflows', () => ({
   runtimeWorkflows: { children: () => Promise.resolve({ items: [], total: 0 }) },
@@ -237,5 +240,59 @@ describe('HistoryPage — admin-only Purge (same principal exposure as Task 7)',
 
     await userEvent.click(screen.getByRole('button', { name: /purge/i }));
     expect(await screen.findByRole('dialog', { name: /purge/i })).toBeInTheDocument();
+  });
+});
+
+describe('HistoryPage — Download JSON', () => {
+  const openDialog = async () => {
+    await userEvent.click(screen.getByRole('button', { name: 'Download JSON…' }));
+    return within(await screen.findByRole('dialog'));
+  };
+
+  it('is shown to a non-administrator (Purge is not)', async () => {
+    setup(PLAIN);
+    vi.mocked(runtimeHistory.listAll).mockResolvedValue({ history: [], total: 0, page: 1, pageSize: 50 });
+    render(<HistoryPage />);
+    await screen.findByText('No history');
+    expect(screen.getByRole('button', { name: 'Download JSON…' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /purge/i })).not.toBeInTheDocument();
+  });
+
+  it("opens the dialog with the list's filters and the chosen work center's name", async () => {
+    setup(PLAIN);
+    vi.mocked(runtimeHistory.listAll).mockResolvedValue({ history: [], total: 0, page: 1, pageSize: 50 });
+    const countSpy = vi.mocked(runtimeHistory.exportCount).mockResolvedValue({ workflowRuns: 4, schedulePasses: 0 });
+    vi.mocked(runtimeHistory.exportUrl).mockReturnValue('/api/runtime-history/export');
+    render(<HistoryPage />);
+    await screen.findByText('No history');
+    await waitFor(() => expect(workCenters.list).toHaveBeenCalled());
+    await userEvent.click(screen.getByRole('button', { name: 'Completed' }));
+    fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-12-01T00:00' } });
+    await userEvent.click(screen.getByLabelText('Work center'));
+    await userEvent.click(await screen.findByRole('option', { name: 'Packaging' }));
+
+    const dialog = await openDialog();
+    expect(dialog.getByLabelText('From')).toHaveValue('2026-12-01T00:00');
+    expect(dialog.getByText('Also applied: Completed · Work center: Packaging')).toBeInTheDocument();
+    expect(await dialog.findByText('4 workflow runs will be saved.')).toBeInTheDocument();
+    expect(countSpy).toHaveBeenLastCalledWith({ state: 'completed', from: '2026-12-01T00:00', to: undefined, workCenterId: 'w2', orphans: undefined });
+  });
+
+  it("changing the dialog's dates does not refetch or refilter the list", async () => {
+    setup(PLAIN);
+    const listSpy = vi.mocked(runtimeHistory.listAll).mockResolvedValue({ history: [], total: 0, page: 1, pageSize: 50 });
+    vi.mocked(runtimeHistory.exportCount).mockResolvedValue({ workflowRuns: 4, schedulePasses: 1 });
+    vi.mocked(runtimeHistory.exportUrl).mockReturnValue('/api/runtime-history/export');
+    render(<HistoryPage />);
+    await screen.findByText('No history');
+    const dialog = await openDialog();
+    await dialog.findByText(/will be saved/);
+    const calls = listSpy.mock.calls.length;
+    fireEvent.change(dialog.getByLabelText('From'), { target: { value: '2026-10-01T00:00' } });
+    await dialog.findByText(/will be saved/);
+    await userEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(listSpy.mock.calls.length).toBe(calls);
+    expect(screen.getByLabelText('From')).toHaveValue('');
   });
 });

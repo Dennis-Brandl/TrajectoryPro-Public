@@ -299,8 +299,9 @@ export function NodeInlineEditor({
     setDraft(structuredClone(initialDataRef.current))
   }, [nodeDataRevision])
 
-  // Action selection handler — copies inputs/outputs, sets the label, and WRITES
-  // the runtime oid binding so the stored contract follows the selection.
+  // Action selection handler — takes the action's inputs/outputs (keeping what was already
+  // entered), leaves the step label alone, and WRITES the runtime oid binding so the stored
+  // contract follows the selection.
   const handleActionSelect = useCallback(
     (action: SelectedAction) => {
       updateDraft(actionSelectionToDraft(action, draftRef.current))

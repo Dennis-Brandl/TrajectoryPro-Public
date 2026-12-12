@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 import { useRef, useState } from 'react';
-import { FileDown } from 'lucide-react';
+import { FileDown, FileJson } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import {
@@ -30,6 +30,7 @@ import { formatDuration } from './format-duration';
 import { controlEventText, requesterName } from './control-event-text';
 import { activationRunNumbers, stepRunPathText } from './record/step-run-labels';
 import { downloadRecordPdf } from './record/download-record-pdf';
+import { downloadRunJson } from './record/history-json';
 import type { CreatedRuntimeTarget, RuntimeHistoryDetail } from '@/lib/api/types';
 
 /** A key/value map rendered as a definition-list; falls back to "None" for an empty or null
@@ -137,6 +138,16 @@ export function HistoryDetailDialog({ id, onClose, onDeleted, onOpenChild, back 
     }
   };
 
+  // The same record as data, for analysis tools: what is on screen, saved as is.
+  const handleDownloadJson = () => {
+    try {
+      downloadRunJson(view, principal?.loginName ?? 'unknown');
+    } catch (err) {
+      console.error('[history] JSON export failed:', err);
+      toast.error('Could not create the JSON file');
+    }
+  };
+
   const handleDelete = async () => {
     setBusy(true);
     setConfirming(false);
@@ -164,9 +175,12 @@ export function HistoryDetailDialog({ id, onClose, onDeleted, onOpenChild, back 
           <DialogDescription>Details for a completed runtime workflow.</DialogDescription>
         </DialogHeader>
 
-        <div>
+        <div className="flex flex-wrap gap-2">
           <Button type="button" variant="outline" size="sm" disabled={pdfBusy} onClick={() => void handleDownloadPdf()}>
             <FileDown /> {pdfBusy ? 'Preparing PDF…' : 'Download PDF'}
+          </Button>
+          <Button type="button" variant="outline" size="sm" onClick={handleDownloadJson}>
+            <FileJson /> Download JSON
           </Button>
         </div>
 

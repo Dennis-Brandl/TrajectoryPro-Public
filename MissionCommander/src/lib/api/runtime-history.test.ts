@@ -92,3 +92,28 @@ describe('runtimeHistory wire format — datetime-local converted to an ISO inst
     expect(JSON.parse((init as RequestInit).body as string)).toEqual({ olderThan: expectedIso, workCenterId: 'w1' });
   });
 });
+
+describe('runtimeHistory JSON export', () => {
+  it('exportUrl sends from/to as ISO instants and drops empty filters and paging', () => {
+    const local = '2026-12-01T00:00';
+    const url = new URL(runtimeHistory.exportUrl({ from: local, state: 'completed', search: '', page: 3 } as never), 'http://x');
+    expect(url.pathname).toBe('/api/runtime-history/export');
+    expect(Object.fromEntries(url.searchParams)).toEqual({ state: 'completed', from: new Date(local).toISOString() });
+  });
+
+  it('exportUrl carries the work center, or the deleted-work-centers flag', () => {
+    expect(new URL(runtimeHistory.exportUrl({ workCenterId: 'w1' }), 'http://x').searchParams.get('workCenterId')).toBe('w1');
+    expect(new URL(runtimeHistory.exportUrl({ orphans: true }), 'http://x').searchParams.get('orphans')).toBe('true');
+    expect(runtimeHistory.exportUrl({})).toBe('/api/runtime-history/export');
+  });
+
+  it('exportCount calls export-count with the same query', async () => {
+    const fetchSpy = stubFetch({ workflowRuns: 2, schedulePasses: 1 });
+    const local = '2026-12-01T00:00';
+    const res = await runtimeHistory.exportCount({ to: local, search: 'mix' });
+    expect(res).toEqual({ workflowRuns: 2, schedulePasses: 1 });
+    const url = new URL(fetchSpy.mock.calls[0][0].toString(), 'http://x');
+    expect(url.pathname).toBe('/api/runtime-history/export-count');
+    expect(Object.fromEntries(url.searchParams)).toEqual({ search: 'mix', to: new Date(local).toISOString() });
+  });
+});

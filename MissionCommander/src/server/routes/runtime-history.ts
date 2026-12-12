@@ -12,17 +12,21 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 import { Hono } from 'hono';
+import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '../lib/db';
 import {
   listHistoryEntriesPage, getRuntimeHistoryDetail, deleteRuntimeHistory,
   countRuntimeHistoryBefore, purgeRuntimeHistory, historyRowGate,
+  countHistoryExport, iterateRuntimeHistoryDetails, iterateScheduleHistoryDetails,
 } from 'mission-control-db/src/dao/runtime-history';
 import { deleteScheduleHistory, getScheduleHistoryDetail, scheduleHistoryRowGate } from 'mission-control-db/src/scheduling/history';
 import { isMissionSystemCommander } from 'mission-control-db/src/dao/work-centers';
+import { appUser, workCenter } from 'mission-control-db/src/db/schema/index';
 import { requireSession, requirePermission, requireAdministrator, type Vars } from '../middleware/auth';
 import { requireUuidParams } from '../middleware/validate';
 import { httpError, sendError } from '../lib/errors';
+import { historyJsonStream } from '../lib/history-json-stream';
 
 export const runtimeHistoryRoutes = new Hono<{ Variables: Vars }>();
 runtimeHistoryRoutes.use('/work-centers/:id/runtime-history', requireSession);
@@ -77,6 +81,52 @@ runtimeHistoryRoutes.post('/runtime-history/purge', requireAdministrator, async 
   const parsed = purgeBody.safeParse(await c.req.json().catch(() => ({})));
   if (!parsed.success) return httpError(c, 400, 'validation', 'Invalid purge payload');
   return c.json({ deleted: await purgeRuntimeHistory(db, parsed.data) });
+});
+
+// History as JSON, for analysis tools. The query is the cross-work-center list's without paging,
+// and builds the same filter, so the file holds what the list shows. Read access, like the list.
+const HISTORY_JSON_FORMAT = 'trajectory-pro-history';
+const HISTORY_JSON_VERSION = 1;
+const exportQuery = listQuery.omit({ page: true, pageSize: true }).extend({
+  workCenterId: z.string().uuid().optional(),
+  orphans: z.literal('true').optional(),
+}).strict().refine((q) => !(q.workCenterId && q.orphans), { message: 'workCenterId and orphans are exclusive' });
+const toExportFilter = (q: z.infer<typeof exportQuery>) => ({
+  workCenterId: q.workCenterId, orphansOnly: q.orphans === 'true' ? true : undefined,
+  finalState: q.state, nameSearch: q.search, finishedFrom: q.from, finishedTo: q.to,
+});
+
+// Registered BEFORE '/runtime-history/:id', like the purge pair.
+runtimeHistoryRoutes.get('/runtime-history/export-count', requirePermission('work_center:read'), async (c) => {
+  const parsed = exportQuery.safeParse(c.req.query());
+  if (!parsed.success) return httpError(c, 400, 'validation', 'Invalid history query');
+  return c.json(await countHistoryExport(db, toExportFilter(parsed.data)));
+});
+
+runtimeHistoryRoutes.get('/runtime-history/export', requirePermission('work_center:read'), async (c) => {
+  const parsed = exportQuery.safeParse(c.req.query());
+  if (!parsed.success) return httpError(c, 400, 'validation', 'Invalid history query');
+  const q = parsed.data;
+  const filter = toExportFilter(q);
+  const [user] = await db.select({ loginName: appUser.loginName }).from(appUser).where(eq(appUser.id, c.get('principal').userId));
+  const [wc] = q.workCenterId
+    ? await db.select({ name: workCenter.name }).from(workCenter).where(eq(workCenter.id, q.workCenterId)) : [];
+  const head = {
+    format: HISTORY_JSON_FORMAT, formatVersion: HISTORY_JSON_VERSION,
+    exportedAt: new Date().toISOString(), exportedBy: user?.loginName ?? 'unknown',
+    filters: {
+      from: q.from?.toISOString() ?? null, to: q.to?.toISOString() ?? null,
+      state: q.state ?? null, search: q.search ?? null,
+      workCenterId: q.workCenterId ?? null, workCenterName: wc?.name ?? null,
+      deletedWorkCentersOnly: q.orphans === 'true',
+    },
+  };
+  // No file name in Content-Disposition: the browser's download link names the file (it knows the
+  // local dates). The body is read from the database as the client takes it; see historyJsonStream.
+  return new Response(
+    historyJsonStream(head, iterateRuntimeHistoryDetails(db, filter), iterateScheduleHistoryDetails(db, filter)),
+    { headers: { 'Content-Type': 'application/json; charset=utf-8', 'Content-Disposition': 'attachment', 'Cache-Control': 'no-store' } },
+  );
 });
 
 runtimeHistoryRoutes.get('/runtime-history/:id', requireUuidParams('id'), requirePermission('work_center:read'), async (c) => {

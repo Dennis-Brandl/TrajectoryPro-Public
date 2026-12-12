@@ -846,6 +846,35 @@ If another runtime workflow created this one through a Distributed Workflow acti
 
 **Delete** removes the entry together with its signature records. It is available to administrators and to Mission System Commanders of the work center.
 
+**Download JSON**, beside **Download PDF** at the top of the entry, saves the same record as data for analysis tools. The file is named after the runtime ID and the workflow, like the PDF.
+
+### The JSON File
+
+A History JSON file always has the same layout, whether it holds one run or a date range (see [Downloading History as JSON](#downloading-history-as-json)):
+
+| Key              | Holds                                                                                                                                             |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `format`         | Always `trajectory-pro-history`                                                                                                                   |
+| `formatVersion`  | `1`. It goes up if the layout ever changes                                                                                                        |
+| `exportedAt`     | When the file was made                                                                                                                            |
+| `exportedBy`     | The login name of the user who made it                                                                                                            |
+| `filters`        | The date range and list filters a date-range download followed. Empty (`null`) in a single-run file                                               |
+| `workflowRuns`   | One record per run, newest finished first: its header, trace, step runs with their inputs and outputs, signatures, control requests and values    |
+| `schedulePasses` | One record per completed schedule pass, newest finished first. Each workflow in a pass carries a `historyId` that matches the `id` of its own run |
+
+Every time in the file is in UTC, written like `2026-12-11T15:04:05.000Z`.
+
+### Downloading History as JSON
+
+**Download JSON…** on the History page, and on a work center's **History** tab, saves every history in a date and time range into one file for analysis tools. Anyone who can see History can use it.
+
+- The dialog starts with the list's **From** and **To**. Change them there without changing the list. Leave one empty for no limit on that side. The range is by finish time, like the list.
+- The list's other filters apply as well and are named under **Also applied**: the state chip, the name search and the work center. On a work center's History tab the file holds that work center only. Clear the filters on the list first to get everything.
+- The dialog shows how many workflow runs and schedule passes will be saved. **Download** saves the file, named for the range, for example `History 2026-12-01 0000 to 2026-12-11 2359.json`.
+- Each run in the file is the full record, the same as **Download JSON** in the entry. Schedule passes are in their own list, and are left out when a state chip is on, as they are on the list.
+
+The layout is described in [The JSON File](#the-json-file).
+
 ### Schedule Passes
 
 Each time a Runtime Schedule starts its workflows, and every one of them has ended, chained workflows included, History gets one more row for that pass. It is shaded, and reads, for example, **RS-3 pass 2** with **Schedule: Nightly** and a result such as **3 completed** or **2 completed, 1 with problems**. A Run Once pass reads **RS-7 Run Once**.

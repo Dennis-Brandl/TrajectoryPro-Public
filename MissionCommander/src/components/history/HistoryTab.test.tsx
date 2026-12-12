@@ -13,14 +13,14 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, cleanup, waitFor, act } from '@testing-library/react';
+import { render, screen, cleanup, waitFor, act, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { runtimeHistory } from '@/lib/api/runtime-history';
 import type { RuntimeHistoryDetail, HistoryEntry } from '@/lib/api/types';
 import { HistoryTab } from './HistoryTab';
 
 vi.mock('@/lib/api/runtime-history', () => ({
-  runtimeHistory: { listForWorkCenter: vi.fn(), detail: vi.fn(), remove: vi.fn() },
+  runtimeHistory: { listForWorkCenter: vi.fn(), detail: vi.fn(), remove: vi.fn(), exportCount: vi.fn(), exportUrl: vi.fn() },
 }));
 
 vi.mock('@/lib/api/runtime-workflows', () => ({
@@ -205,5 +205,21 @@ describe('HistoryTab', () => {
 
     expect(await screen.findByText('RW-7')).toBeInTheDocument();
     expect(listSpy).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('HistoryTab — Download JSON', () => {
+  it('opens the dialog scoped to this work center, following the tab filters', async () => {
+    vi.mocked(runtimeHistory.listForWorkCenter).mockResolvedValue({ history: [ROW], total: 1, page: 1, pageSize: 50 });
+    const countSpy = vi.mocked(runtimeHistory.exportCount).mockResolvedValue({ workflowRuns: 1, schedulePasses: 0 });
+    vi.mocked(runtimeHistory.exportUrl).mockReturnValue('/api/runtime-history/export');
+    render(<HistoryTab workCenterId="w1" />);
+    await screen.findByText('RW-7');
+    await userEvent.click(screen.getByRole('button', { name: 'Errored' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Download JSON…' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(await dialog.findByText('1 workflow run will be saved.')).toBeInTheDocument();
+    expect(dialog.getByText('Also applied: Errored')).toBeInTheDocument();
+    expect(countSpy).toHaveBeenLastCalledWith({ state: 'errored', from: undefined, to: undefined, workCenterId: 'w1' });
   });
 });

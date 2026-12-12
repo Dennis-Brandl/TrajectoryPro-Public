@@ -17,6 +17,7 @@ import { formatDuration } from '../format-duration';
 import { controlEventRecordText, requesterName } from '../control-event-text';
 import { makeTimeFormatter } from './record-time';
 import { positionsInGroups, stepRunGroupKey, stepRunPathText } from './step-run-labels';
+import { cleanFileNamePart } from './file-name';
 
 export type RecordLogRow =
   | { kind: 'run'; time: string; step: string; depth: number; run: string; result: string; performedBy: string; params: string | null; signatures: string[]; error: string | null }
@@ -201,6 +202,5 @@ export function buildRecordModel(detail: RuntimeHistoryDetail, opts: { timeZone:
 }
 
 export function pdfFileName(detail: Pick<RuntimeHistoryDetail, 'runtimeLabel' | 'masterName'>): string {
-  const clean = (s: string) => s.replace(/[\\/:*?"<>|]/g, '_').trim();
-  return `${clean(detail.runtimeLabel)} - ${clean(detail.masterName)}.pdf`;
+  return `${cleanFileNamePart(detail.runtimeLabel)} - ${cleanFileNamePart(detail.masterName)}.pdf`;
 }

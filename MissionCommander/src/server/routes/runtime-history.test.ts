@@ -15,7 +15,8 @@ import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
 import { db } from '../lib/db';
 import { migrateTestDb, resetDb } from '../test/fixture';
 import { mockSessionAs, seedUser, req } from '../test/harness';
-import { workCenter, runtimeHistory, type NewRuntimeHistory } from 'mission-control-db/src/db/schema/index';
+import { workCenter, runtimeHistory, scheduleHistory, appUser, type NewRuntimeHistory } from 'mission-control-db/src/db/schema/index';
+import { eq } from 'drizzle-orm';
 import { assignUserToWorkCenter } from 'mission-control-db/src/dao/work-centers';
 import { insertStepSignature } from 'mission-control-db/src/dao/step-signatures';
 import { app } from '../app';
@@ -279,5 +280,153 @@ describe('GET /runtime-history/purge-count and POST /runtime-history/purge', () 
     const purge = await req(app, 'POST', '/api/runtime-history/purge', { json: { olderThan: '2026-03-01' } });
     expect(purge.status).toBe(200);
     expect(await purge.json()).toEqual({ deleted: 1 });
+  });
+});
+
+describe('history export', () => {
+  let passSeq = 0;
+  async function seedPass(wc: { id: string; name: string }, finishedAt: Date) {
+    passSeq += 1;
+    const [row] = await db.insert(scheduleHistory).values({
+      occurrenceId: `99999999-9999-4999-8999-${String(passSeq).padStart(12, '0')}`,
+      workCenterId: wc.id, workCenterName: wc.name,
+      scheduleLabel: 'RS-2', scheduleName: 'Nightly', runOnce: false, timeZone: 'America/Chicago', occurrenceNumber: passSeq,
+      scheduledAt: finishedAt, startedAt: finishedAt, finishedAt, origin: 'on_time', workflows: [],
+    }).returning();
+    return row!;
+  }
+  type Envelope = {
+    format: string; formatVersion: number; exportedAt: string; exportedBy: string;
+    filters: Record<string, unknown>; workflowRuns: Array<Record<string, unknown>>; schedulePasses: Array<Record<string, unknown>>;
+  };
+  const exportFile = async (query = '') => {
+    const res = await req(app, 'GET', `/api/runtime-history/export${query}`);
+    expect(res.status).toBe(200);
+    return JSON.parse(await res.text()) as Envelope;
+  };
+
+  it('export-count: 401 signed out; counts follow workCenterId, state, search, from/to', async () => {
+    const { wcA, wcB, viewer } = await seed();
+    expect((await req(app, 'GET', '/api/runtime-history/export-count')).status).toBe(401);
+    expect((await req(app, 'GET', '/api/runtime-history/export')).status).toBe(401);
+    await seedHistory({ workCenterId: wcA.id, workCenterName: wcA.name, masterName: 'Mixing', finishedAt: new Date('2026-01-01T00:00:00Z') });
+    await seedHistory({ workCenterId: wcA.id, workCenterName: wcA.name, finalState: 'errored', finishedAt: new Date('2026-01-02T00:00:00Z') });
+    await seedHistory({ workCenterId: wcB.id, workCenterName: wcB.name, finishedAt: new Date('2026-01-03T00:00:00Z') });
+    await seedPass(wcA, new Date('2026-01-02T00:00:00Z'));
+    mockSessionAs(viewer);
+    const count = async (q = '') => {
+      const res = await req(app, 'GET', `/api/runtime-history/export-count${q}`);
+      expect(res.status).toBe(200);
+      return res.json();
+    };
+    expect(await count()).toEqual({ workflowRuns: 3, schedulePasses: 1 });
+    expect(await count(`?workCenterId=${wcA.id}`)).toEqual({ workflowRuns: 2, schedulePasses: 1 });
+    expect(await count('?state=errored')).toEqual({ workflowRuns: 1, schedulePasses: 0 });
+    expect(await count('?search=mix')).toEqual({ workflowRuns: 1, schedulePasses: 0 });
+    expect(await count('?from=2026-01-02T00:00:00.000Z&to=2026-01-03T00:00:00.000Z')).toEqual({ workflowRuns: 2, schedulePasses: 1 });
+  });
+
+  it('export-count and export: 400 on page=1, on a bad state, and on workCenterId together with orphans', async () => {
+    const { wcA, viewer } = await seed();
+    mockSessionAs(viewer);
+    for (const route of ['export-count', 'export']) {
+      for (const q of ['?page=1', '?pageSize=10', '?state=bogus', `?workCenterId=${wcA.id}&orphans=true`]) {
+        expect((await req(app, 'GET', `/api/runtime-history/${route}${q}`)).status, `${route}${q}`).toBe(400);
+      }
+    }
+  });
+
+  it('export: a viewer (work_center:read only) gets the file', async () => {
+    const { viewer } = await seed();
+    mockSessionAs(viewer);
+    const res = await req(app, 'GET', '/api/runtime-history/export');
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-disposition')).toBe('attachment');
+    expect(res.headers.get('content-type')).toMatch(/^application\/json/);
+  });
+
+  it('export: the envelope', async () => {
+    const { viewer } = await seed();
+    const [user] = await db.select({ loginName: appUser.loginName }).from(appUser).where(eq(appUser.id, viewer));
+    mockSessionAs(viewer);
+    const file = await exportFile();
+    expect(Object.keys(file)).toEqual(['format', 'formatVersion', 'exportedAt', 'exportedBy', 'filters', 'workflowRuns', 'schedulePasses']);
+    expect(file.format).toBe('trajectory-pro-history');
+    expect(file.formatVersion).toBe(1);
+    expect(file.exportedBy).toBe(user!.loginName);
+    expect(new Date(file.exportedAt).toISOString()).toBe(file.exportedAt);
+  });
+
+  it('export: filters echo', async () => {
+    const { wcA, viewer } = await seed();
+    mockSessionAs(viewer);
+    const from = '2026-01-01T06:00:00.000Z';
+    const scoped = await exportFile(`?workCenterId=${wcA.id}&state=completed&from=${from}`);
+    expect(scoped.filters).toEqual({
+      from, to: null, state: 'completed', search: null,
+      workCenterId: wcA.id, workCenterName: wcA.name, deletedWorkCentersOnly: false,
+    });
+    const orphans = await exportFile('?orphans=true&search=mix');
+    expect(orphans.filters).toEqual({
+      from: null, to: null, state: null, search: 'mix',
+      workCenterId: null, workCenterName: null, deletedWorkCentersOnly: true,
+    });
+  });
+
+  it("export: each run and pass equals the detail route's answer", async () => {
+    const { wcA, viewer } = await seed();
+    const instanceId = '77777777-7777-4777-8777-777777777777';
+    const run = await seedHistory({ workCenterId: wcA.id, workCenterName: wcA.name, workflowInstanceId: instanceId, properties: { Batch: 'B-1' } });
+    await insertStepSignature(db, {
+      workflowInstanceId: instanceId, runtimeNumber: 1, runtimeLabel: 'RW-1', workCenterId: wcA.id, workCenterName: wcA.name, stepInstanceId: null,
+      stepOid: 's-1', stepName: 'Approve', signerUserId: null, signerLoginName: 'jane', signerDisplayName: 'Jane',
+      roleId: null, roleName: null, operatorUserId: null, operatorLoginName: 'bob', meaning: null, decision: null,
+      outcome: 'signed', failureCode: null,
+    });
+    const pass = await seedPass(wcA, new Date());
+    mockSessionAs(viewer);
+    const file = await exportFile();
+    const runDetail = await (await req(app, 'GET', `/api/runtime-history/${run!.id}`)).json() as { signatures: unknown[] };
+    const passDetail = await (await req(app, 'GET', `/api/schedule-history/${pass.id}`)).json();
+    expect(runDetail.signatures).toHaveLength(1);
+    expect(file.workflowRuns).toEqual([runDetail]);
+    expect(file.schedulePasses).toEqual([passDetail]);
+  });
+
+  it('export: newest finished first, and only rows inside the filters', async () => {
+    const { wcA, wcB, viewer } = await seed();
+    const mk = (wc: { id: string; name: string }, day: string, n: number) =>
+      seedHistory({ workCenterId: wc.id, workCenterName: wc.name, runtimeNumber: n, finishedAt: new Date(`2026-02-${day}T00:00:00Z`) });
+    await mk(wcA, '01', 1); await mk(wcA, '03', 3); await mk(wcA, '02', 2); await mk(wcB, '02', 9); await mk(wcA, '09', 4);
+    mockSessionAs(viewer);
+    const file = await exportFile(`?workCenterId=${wcA.id}&to=2026-02-05T00:00:00.000Z`);
+    expect(file.workflowRuns.map((r) => r.runtimeLabel)).toEqual(['RW-3', 'RW-2', 'RW-1']);
+  });
+
+  it('export: a state filter leaves schedulePasses empty', async () => {
+    const { wcA, viewer } = await seed();
+    await seedHistory({ workCenterId: wcA.id, workCenterName: wcA.name });
+    await seedPass(wcA, new Date());
+    mockSessionAs(viewer);
+    const file = await exportFile('?state=completed');
+    expect(file.workflowRuns).toHaveLength(1);
+    expect(file.schedulePasses).toEqual([]);
+  });
+
+  it('export: nothing matching still returns a valid envelope with two empty arrays', async () => {
+    const { viewer } = await seed();
+    mockSessionAs(viewer);
+    const file = await exportFile('?search=nothing-has-this-name');
+    expect(file.workflowRuns).toEqual([]);
+    expect(file.schedulePasses).toEqual([]);
+  });
+
+  it('export: awkward text survives', async () => {
+    const { viewer } = await seed();
+    const name = 'Mix "A" \\ é/:';
+    await seedHistory({ masterName: name });
+    mockSessionAs(viewer);
+    const file = await exportFile();
+    expect(file.workflowRuns[0]!.masterName).toBe(name);
   });
 });

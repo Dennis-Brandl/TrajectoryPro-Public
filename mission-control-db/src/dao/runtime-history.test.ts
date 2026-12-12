@@ -24,7 +24,9 @@ import {
   listRuntimeHistoryPage, getRuntimeHistoryDetail, deleteRuntimeHistory,
   countRuntimeHistoryBefore, purgeRuntimeHistory, historyRowGate,
   RUNTIME_HISTORY_MAX_PAGE_SIZE,
+  countHistoryExport, iterateRuntimeHistoryDetails, iterateScheduleHistoryDetails,
 } from './runtime-history.js';
+import { scheduleHistory } from '../db/schema/index.js';
 import { insertStepSignature, listStepSignatures } from './step-signatures.js';
 import { DaoError } from './errors.js';
 
@@ -573,4 +575,107 @@ test('step_run accepts went_back', async () => {
     await insertStepRun(db, runRow(id, { result: 'went_back' }));
     expect((await listStepRuns(db, id))[0]!.result).toBe('went_back');
   } finally { await close(); }
+});
+
+// ------------------------------------------------------------------- history export reads
+
+let passSeq = 0;
+async function seedPass(db: any, wc: { id: string; name: string }, finishedAt: Date) {
+  passSeq += 1;
+  const occurrenceId = `99999999-9999-4999-8999-${String(passSeq).padStart(12, '0')}`;
+  const [row] = await db.insert(scheduleHistory).values({
+    occurrenceId, workCenterId: wc.id, workCenterName: wc.name,
+    scheduleLabel: 'RS-2', scheduleName: 'Nightly', runOnce: false, timeZone: 'America/Chicago', occurrenceNumber: passSeq,
+    scheduledAt: finishedAt, startedAt: finishedAt, finishedAt, origin: 'on_time', workflows: [],
+  }).returning();
+  return row;
+}
+
+async function collect<T>(gen: AsyncGenerator<T>): Promise<T[]> {
+  const out: T[] = [];
+  for await (const item of gen) out.push(item);
+  return out;
+}
+
+test('countHistoryExport counts runs and passes under the same filters as the list', async () => {
+  const { db, close } = await makeTestDb();
+  const a = await seedWc(db);
+  const b = await seedWc(db);
+  await seedHistory(db, { workCenterId: a.id, workCenterName: a.name });
+  await seedHistory(db, { workCenterId: a.id, workCenterName: a.name, finalState: 'errored' });
+  await seedHistory(db, { workCenterId: b.id, workCenterName: b.name });
+  await seedPass(db, a, new Date());
+
+  expect(await countHistoryExport(db, {})).toEqual({ workflowRuns: 3, schedulePasses: 1 });
+  expect(await countHistoryExport(db, { workCenterId: a.id })).toEqual({ workflowRuns: 2, schedulePasses: 1 });
+  expect(await countHistoryExport(db, { finalState: 'errored' })).toEqual({ workflowRuns: 1, schedulePasses: 0 });
+
+  await close();
+});
+
+test('countHistoryExport honors finishedFrom/finishedTo inclusively', async () => {
+  const { db, close } = await makeTestDb();
+  for (const h of ['10', '11', '12']) await seedHistory(db, { finishedAt: new Date(`2026-03-01T${h}:00:00Z`) });
+  const n = await countHistoryExport(db, {
+    finishedFrom: new Date('2026-03-01T11:00:00Z'), finishedTo: new Date('2026-03-01T12:00:00Z'),
+  });
+  expect(n.workflowRuns).toBe(2);
+  await close();
+});
+
+test('iterateRuntimeHistoryDetails yields full details newest finished first across batches', async () => {
+  const { db, close } = await makeTestDb();
+  const a = await seedWc(db);
+  const instanceId = '55555555-5555-4555-8555-555555555555';
+  for (let d = 1; d <= 5; d++) {
+    await seedHistory(db, {
+      workCenterId: a.id, workCenterName: a.name, finishedAt: new Date(`2026-03-0${d}T00:00:00Z`),
+      workflowInstanceId: d === 3 ? instanceId : null,
+    });
+  }
+  await insertStepSignature(db, sigRow(a, instanceId));
+
+  const items = await collect(iterateRuntimeHistoryDetails(db, {}, 2));
+  expect(items).toHaveLength(5);
+  expect(items.map((i) => i.finishedAt.toISOString().slice(8, 10))).toEqual(['05', '04', '03', '02', '01']);
+  for (const i of items) {
+    for (const key of ['trace', 'stepRuns', 'signatures', 'controlEvents', 'userNames']) expect(i).toHaveProperty(key);
+  }
+  expect(items[2]!.signatures).toHaveLength(1);
+
+  await close();
+});
+
+test('iterateRuntimeHistoryDetails skips a run deleted mid-export', async () => {
+  const { db, close } = await makeTestDb();
+  const rows = [];
+  for (let d = 1; d <= 3; d++) rows.push(await seedHistory(db, { finishedAt: new Date(`2026-03-0${d}T00:00:00Z`) }));
+  const gen = iterateRuntimeHistoryDetails(db, {}, 1);
+  const out = [(await gen.next()).value];
+  await deleteRuntimeHistory(db, rows[0]!.id); // the oldest: not read yet
+  for await (const item of gen) out.push(item);
+  expect(out.map((i) => i.id)).toEqual([rows[2]!.id, rows[1]!.id]);
+  await close();
+});
+
+test('iterateScheduleHistoryDetails yields passes newest first, and nothing under a state filter', async () => {
+  const { db, close } = await makeTestDb();
+  const a = await seedWc(db);
+  const older = await seedPass(db, a, new Date('2026-03-01T00:00:00Z'));
+  const newer = await seedPass(db, a, new Date('2026-03-02T00:00:00Z'));
+  const items = await collect(iterateScheduleHistoryDetails(db, {}, 1));
+  expect(items.map((i) => i.id)).toEqual([newer.id, older.id]);
+  expect(items[0]).toHaveProperty('workflows');
+  expect(items[0]).toHaveProperty('origin', 'on_time');
+  expect(await collect(iterateScheduleHistoryDetails(db, { finalState: 'completed' }))).toEqual([]);
+  await close();
+});
+
+test('history export reads throw HISTORY_FILTER_INVALID when workCenterId and orphansOnly are both set', async () => {
+  const { db, close } = await makeTestDb();
+  const bad = { workCenterId: NIL, orphansOnly: true };
+  await expectDaoError(countHistoryExport(db, bad), 'HISTORY_FILTER_INVALID');
+  await expectDaoError(collect(iterateRuntimeHistoryDetails(db, bad)), 'HISTORY_FILTER_INVALID');
+  await expectDaoError(collect(iterateScheduleHistoryDetails(db, bad)), 'HISTORY_FILTER_INVALID');
+  await close();
 });

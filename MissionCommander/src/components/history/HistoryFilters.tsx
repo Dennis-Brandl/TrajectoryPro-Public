@@ -16,7 +16,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import type { RuntimeHistoryFinalState, RuntimeHistoryListParams } from '@/lib/api/types';
 
-const STATE_CHIPS: Array<{ value: RuntimeHistoryFinalState | undefined; label: string }> = [
+export const STATE_CHIPS: Array<{ value: RuntimeHistoryFinalState | undefined; label: string }> = [
   { value: undefined, label: 'All' },
   { value: 'completed', label: 'Completed' },
   { value: 'stopped', label: 'Stopped' },

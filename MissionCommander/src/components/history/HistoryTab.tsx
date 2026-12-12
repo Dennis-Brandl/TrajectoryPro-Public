@@ -12,10 +12,12 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 import { useEffect, useState } from 'react';
+import { FileJson } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useKeyedView } from '@/lib/hooks/useKeyedView';
 import { runtimeHistory } from '@/lib/api/runtime-history';
 import { HistoryFilters } from './HistoryFilters';
+import { HistoryJsonDialog } from './HistoryJsonDialog';
 import { HistoryTable } from './HistoryTable';
 import { HistoryPager } from './HistoryPager';
 import { RuntimeDialogStack } from '@/components/runtime/RuntimeDialogStack';
@@ -40,6 +42,7 @@ export function HistoryTab({ workCenterId }: { workCenterId: string }) {
   const [params, setParams] = useState<RuntimeHistoryListParams>({ page: 1 });
   const [openId, setOpenId] = useState<string | null>(null);
   const [openPassId, setOpenPassId] = useState<string | null>(null);
+  const [jsonOpen, setJsonOpen] = useState(false);
   const key = JSON.stringify({ wcId: workCenterId, ...params });
   const { view, loading, error, refresh } = useKeyedView(
     key,
@@ -83,7 +86,18 @@ export function HistoryTab({ workCenterId }: { workCenterId: string }) {
 
   return (
     <div className="space-y-2" aria-busy={loading}>
-      <HistoryFilters value={params} onChange={handleFiltersChange} />
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <HistoryFilters value={params} onChange={handleFiltersChange} />
+        <Button type="button" variant="outline" size="sm" onClick={() => setJsonOpen(true)}>
+          <FileJson /> Download JSON…
+        </Button>
+      </div>
+      {jsonOpen && (
+        <HistoryJsonDialog
+          filters={{ state: params.state, search: params.search, from: params.from, to: params.to, workCenterId }}
+          onClose={() => setJsonOpen(false)}
+        />
+      )}
       <HistoryTable rows={view.history} onOpen={setOpenId} onOpenPass={setOpenPassId} />
       <HistoryPager page={page} pageCount={pageCount} onPage={setPage} />
       {openPassId !== null && (

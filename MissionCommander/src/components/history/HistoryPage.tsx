@@ -12,6 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 import { useEffect, useState } from 'react';
+import { FileJson } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -25,6 +26,7 @@ import { HistoryPager } from './HistoryPager';
 import { RuntimeDialogStack } from '@/components/runtime/RuntimeDialogStack';
 import { ScheduleHistoryDialog } from './ScheduleHistoryDialog';
 import { PurgeDialog } from './PurgeDialog';
+import { HistoryJsonDialog } from './HistoryJsonDialog';
 import type { RuntimeHistoryListParams, WcNode } from '@/lib/api/types';
 
 // Sentinels for the two non-id scope options — mirrors WorkCenterSelect's ROOT_VALUE (Radix
@@ -49,6 +51,7 @@ export function HistoryPage() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [openPassId, setOpenPassId] = useState<string | null>(null);
   const [purgeOpen, setPurgeOpen] = useState(false);
+  const [jsonOpen, setJsonOpen] = useState(false);
   const [wcOptions, setWcOptions] = useState<WcNode[]>([]);
   const isAdmin = usePrincipalStore((s) => s.principal?.isAdministrator ?? false);
 
@@ -124,11 +127,16 @@ export function HistoryPage() {
             </Select>
           </div>
         </div>
-        {isAdmin && (
-          <Button type="button" variant="destructiveOutline" size="sm" onClick={() => setPurgeOpen(true)}>
-            Purge…
+        <div className="flex flex-wrap items-end gap-2">
+          <Button type="button" variant="outline" size="sm" onClick={() => setJsonOpen(true)}>
+            <FileJson /> Download JSON…
           </Button>
-        )}
+          {isAdmin && (
+            <Button type="button" variant="destructiveOutline" size="sm" onClick={() => setPurgeOpen(true)}>
+              Purge…
+            </Button>
+          )}
+        </div>
       </div>
 
       <HistoryTable rows={view.history} onOpen={setOpenId} onOpenPass={setOpenPassId} showWorkCenter />
@@ -140,6 +148,14 @@ export function HistoryPage() {
       )}
       {openId !== null && (
         <RuntimeDialogStack initial={{ kind: 'history', id: openId }} onClose={() => setOpenId(null)} onHistoryDeleted={refresh} />
+      )}
+
+      {jsonOpen && (
+        <HistoryJsonDialog
+          filters={{ state: params.state, search: params.search, from: params.from, to: params.to, workCenterId: params.workCenterId, orphans: params.orphans }}
+          workCenterName={wcOptions.find((wc) => wc.id === params.workCenterId)?.name}
+          onClose={() => setJsonOpen(false)}
+        />
       )}
 
       {purgeOpen && isAdmin && (

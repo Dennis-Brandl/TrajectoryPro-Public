@@ -115,6 +115,51 @@ export function mergeActionSignature(
   return { inputs, outputs }
 }
 
+/** The node row whose assignment an action row takes over when the step's Action Reference is
+ *  picked or changed: the row of the same name; failing that, when the side has the same number
+ *  of rows as before, the row in the same position (unless that row's name is another action
+ *  row's, which then claims it by name). */
+function rowToCarry(node: ParameterSpec[], action: ParameterSpec[], index: number): ParameterSpec | undefined {
+  const byName = node.find((n) => n.name === action[index]!.name)
+  if (byName) return byName
+  if (node.length !== action.length) return undefined
+  const samePlace = node[index]!
+  return action.some((a) => a.name === samePlace.name) ? undefined : samePlace
+}
+
+/**
+ * The parameter rows for a step whose Action Reference was just picked or changed: the new
+ * action's rows (cloned, its order and ids), each keeping what the author had already entered.
+ * Inputs keep their text or source (value/valueType) and outputs keep their target. Unlike
+ * `mergeActionSignature` (same action, changed signature: by name only), a different action
+ * rarely shares names, so a side with an unchanged number of rows also carries by position:
+ * swapping SetEquipmentProperty for an action of the same shape must not blank the step.
+ * Inputs and outputs are judged separately.
+ */
+export function carryAssignmentsToAction(
+  node: ParameterSignature,
+  action: ParameterSignature,
+): { inputs: ParameterSpec[]; outputs: ParameterSpec[] } {
+  const nodeInputs = node.inputs ?? []
+  const actionInputs = action.inputs ?? []
+  const inputs = actionInputs.map((row, i) => {
+    const merged: ParameterSpec = structuredClone(row)
+    const from = rowToCarry(nodeInputs, actionInputs, i)
+    if (from?.value !== undefined) merged.value = from.value
+    if (from?.valueType !== undefined) merged.valueType = from.valueType
+    return merged
+  })
+  const nodeOutputs = node.outputs ?? []
+  const actionOutputs = action.outputs ?? []
+  const outputs = actionOutputs.map((row, i) => {
+    const merged: ParameterSpec = structuredClone(row)
+    const from = rowToCarry(nodeOutputs, actionOutputs, i)
+    if (from?.target) merged.target = from.target
+    return merged
+  })
+  return { inputs, outputs }
+}
+
 function sideSummary(label: string, d: SignatureSideDiff): string | null {
   const terms: string[] = []
   if (d.added.length > 0) terms.push(`+${d.added.length}`)

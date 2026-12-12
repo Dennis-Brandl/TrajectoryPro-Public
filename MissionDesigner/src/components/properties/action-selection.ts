@@ -12,6 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 import { proxyTimeoutMs, setProxyTimeout } from '@/lib/action-proxy/default-timeout'
+import { carryAssignmentsToAction } from '@/lib/action-proxy/signature-sync'
 import type { ParameterSpec, StepNodeData } from '@/types/nodes'
 
 export interface SelectedAction {
@@ -30,22 +31,24 @@ export interface SelectedAction {
  * follow the selection instead of fossilizing whatever the last import wrote
  * (spec 2026-08-21 action-proxy name binding). Authored timeout_ms survives;
  * there is no default, so an action picked with none authored gets no deadline.
+ *
+ * What the author already gave the step stays. The label is never written: a step is named for
+ * what it does ("Set Oven In Use"), and one action (SetEquipmentProperty) serves many steps.
+ * The parameter rows become the picked action's, each keeping the text or source already
+ * entered (see carryAssignmentsToAction).
  */
-export function actionSelectionToDraft(
-  action: SelectedAction,
-  prev: Pick<StepNodeData, 'actionProxyConfig'>,
-): Partial<StepNodeData> {
+export function actionSelectionToDraft(action: SelectedAction, prev: Partial<StepNodeData>): Partial<StepNodeData> {
   const identity: { action_oid: string; environment_oid: string; timeout_ms?: number } = {
     action_oid: action.actionOid,
     environment_oid: action.environmentSpecId,
   }
+  const { inputs, outputs } = carryAssignmentsToAction(prev, action)
   return {
-    label: action.name,
     actionName: action.name,
     actionLibraryName: action.libraryName,
     environmentSpecId: action.environmentSpecId,
-    inputs: action.inputs,
-    outputs: action.outputs,
+    inputs,
+    outputs,
     actionProxyConfig: setProxyTimeout(identity, proxyTimeoutMs(prev.actionProxyConfig?.timeout_ms)),
   }
 }

@@ -215,6 +215,8 @@ export type RuntimeHistoryListParams = {
   state?: RuntimeHistoryFinalState; search?: string; from?: string; to?: string; page?: number;
   workCenterId?: string; orphans?: boolean;
 };
+/** The History list's filters without its paging: what a JSON download follows. */
+export type HistoryExportParams = Omit<RuntimeHistoryListParams, 'page'>;
 
 // GET/PUT /api/system-settings (action-matching-mode spec 2026-08-20; widened 2026-09-05 for
 // the action-server trust mode + allowlist).

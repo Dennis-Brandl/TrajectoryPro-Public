@@ -12,7 +12,9 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 import { get, post, del } from './client';
-import type { RuntimeHistoryDetail, RuntimeHistoryListParams, RuntimeHistoryPage, ScheduleHistoryDetail } from './types';
+import type {
+  HistoryExportParams, RuntimeHistoryDetail, RuntimeHistoryListParams, RuntimeHistoryPage, ScheduleHistoryDetail,
+} from './types';
 
 // Shared query-string builder: omits undefined/empty/false entries so callers can pass a
 // params object straight through without hand-pruning it first. `true` serializes to the
@@ -40,6 +42,14 @@ function qs(params: Record<string, string | number | boolean | undefined>): stri
 // "Invalid Date" (`new Date('').toISOString()` throws).
 const toIso = (v: string): string => (v === '' ? v : new Date(v).toISOString());
 
+// The JSON download's query: the list's filters, named one by one so paging can never ride along
+// (the server's export query is strict and refuses it).
+const exportQs = (p: HistoryExportParams): string => qs({
+  state: p.state, search: p.search, workCenterId: p.workCenterId, orphans: p.orphans,
+  from: p.from !== undefined ? toIso(p.from) : undefined,
+  to: p.to !== undefined ? toIso(p.to) : undefined,
+});
+
 export const runtimeHistory = {
   // Scoped route: `/api/work-centers/:id/runtime-history` — the server's listQuery is
   // `.strict()` and has no workCenterId/orphans fields, so callers must not set those here.
@@ -62,6 +72,11 @@ export const runtimeHistory = {
   /** A completed schedule pass from the History list. */
   passDetail: (id: string) => get(`/api/schedule-history/${id}`) as Promise<ScheduleHistoryDetail>,
   removePass: (id: string) => del(`/api/schedule-history/${id}`) as Promise<undefined>,
+  /** How many workflow runs and schedule passes a JSON download with these filters would hold. */
+  exportCount: (params: HistoryExportParams) =>
+    get(`/api/runtime-history/export-count${exportQs(params)}`) as Promise<{ workflowRuns: number; schedulePasses: number }>,
+  /** The JSON download itself: a link target, not a fetch, so the browser saves it as it arrives. */
+  exportUrl: (params: HistoryExportParams): string => `/api/runtime-history/export${exportQs(params)}`,
   purgeCount: (opts: { olderThan: string; workCenterId?: string }) =>
     get(`/api/runtime-history/purge-count${qs({ ...opts, olderThan: toIso(opts.olderThan) })}`) as Promise<{ count: number }>,
   purge: (opts: { olderThan: string; workCenterId?: string }) =>

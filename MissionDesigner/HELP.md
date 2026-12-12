@@ -441,6 +441,8 @@ When editing:
 
 - Select an action from the **Action Reference** dropdown (grouped by environment)
 - Inputs and outputs are auto-populated from the action specification (read-only when an action is selected)
+- Picking or changing the action does not rename the step. Name the step for what it does (for example **Set Oven In Use**); one action such as `SetEquipmentProperty` can serve many steps
+- When you change the action, each parameter with the same name keeps the text or source you entered. If the new action has the same number of inputs (or outputs), the others keep theirs by position
 - Visibility can be "opaque" or "observable"
 
 ### User Interaction Step
@@ -1114,7 +1116,7 @@ After linking environments:
 1. Drag an environment button from the Step Palette, or drag a generic "Env Action" step.
 2. Double-click the node to edit properties.
 3. Use the **Action Reference** dropdown to select a specific action.
-4. The node's inputs and outputs auto-populate from the action specification.
+4. The node's inputs and outputs auto-populate from the action specification. The step keeps its own name, and parameters keep the text or source already entered where the new action has a matching parameter (see [Environment Action](#environment-action)).
 
 ### Distributed Workflow actions
 

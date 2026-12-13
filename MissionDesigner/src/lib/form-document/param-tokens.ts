@@ -17,7 +17,6 @@
 // render harmlessly. The <span data-param-token> form exists ONLY inside the TipTap
 // editor (atomic chip node); these two functions convert at the dialog boundary.
 
-const TOKEN_RE = /\{\{([^{}]+)\}\}/g
 const CHIP_SPAN_RE = /<span\b[^>]*\bdata-param-token="([^"]*)"[^>]*>[^<]*<\/span>/g
 
 /** Entity-encode a param name for use inside an HTML attribute value. TipTap's getHTML()
@@ -48,10 +47,15 @@ function escapeTextRun(name: string): string {
   return name.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 }
 
+/** A token in a text run, or a whole tag. Scanning leftmost-first means a tag's attributes are
+ *  consumed with the tag, so a token inside an attribute (`<a href="{{SopUrl}}">`) is never
+ *  reached, while a text-run token whose name holds `<` (`{{A<B}}`) still matches at its `{{`. */
+const TOKEN_OR_TAG_RE = /\{\{([^{}]+)\}\}|<[a-zA-Z/!][^>]*>/g
+
+/** Text-run `{{Name}}` tokens become chips; tokens inside tags (a link's `href`) stay as they are. */
 export function tokensToSpans(html: string): string {
-  return html.replace(
-    TOKEN_RE,
-    (_m, name: string) => `<span data-param-token="${encodeAttrValue(name)}">{{${escapeTextRun(name)}}}</span>`,
+  return html.replace(TOKEN_OR_TAG_RE, (m, name: string | undefined) =>
+    name === undefined ? m : `<span data-param-token="${encodeAttrValue(name)}">{{${escapeTextRun(name)}}}</span>`,
   )
 }
 

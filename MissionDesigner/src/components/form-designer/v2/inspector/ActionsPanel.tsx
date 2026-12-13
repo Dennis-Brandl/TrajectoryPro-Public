@@ -66,7 +66,9 @@ export function ActionsPanel({
           ].map((p) => p.message),
     [document, nodeType, fixed],
   )
-  if (!draft) return null
+  // A note has no buttons: the step's Buttons are edited with the form on the canvas.
+  const inNote = useFormDocumentStore((s) => s.activeNoteId !== null)
+  if (!draft || inNote) return null
   const setStyle = (key: 'size' | ColorKey, value: string | undefined) => {
     const next = { ...draft } as Record<string, unknown>
     if (value) next[key] = value

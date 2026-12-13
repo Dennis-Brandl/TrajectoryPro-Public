@@ -14,7 +14,7 @@
 // limitations under the License.
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, screen, within, cleanup } from '@testing-library/react';
-import { resolveTheme } from 'mission-control-db/src/dao/pilot-theme';
+import { resolveTheme, effectiveColors } from 'mission-control-db/src/dao/pilot-theme';
 import { ThemePreview } from './ThemePreview';
 import { ContrastReport } from './ContrastReport';
 
@@ -61,6 +61,21 @@ describe('ThemePreview (spec §9 live previews)', () => {
       .toHaveAttribute('src', `/api/brand/${B}`);
   });
 
+  it('shows a link and a note in the theme: the link colour, underlined; a note panel with title and close mark', () => {
+    for (const mode of ['light', 'dark'] as const) {
+      const t = resolveTheme([{ schema: 1, colors: { light: { accent: '#0e7490' } } }]);
+      const { unmount } = render(<ThemePreview theme={t} mode={mode} />);
+      const preview = screen.getByRole('region', { name: `${mode === 'light' ? 'Light' : 'Dark'} preview` });
+      expect(within(preview).getByText(/Inspect the/)).toBeInTheDocument();
+      const link = within(preview).getByText('drive coupling');
+      expect(link.tagName).toBe('SPAN');
+      expect(link).toHaveStyle({ color: effectiveColors(t, mode).link, textDecoration: 'underline' });
+      expect(within(preview).getByText('Drive coupling')).toBeInTheDocument();
+      expect(within(preview).getByText('Check the guard bolts.')).toBeInTheDocument();
+      unmount();
+    }
+  });
+
   it('no logo: no image in the preview', () => {
     render(<ThemePreview theme={resolveTheme([])} mode="light" />);
     expect(screen.getByRole('region', { name: 'Light preview' }).querySelector('img')).toBeNull();
@@ -72,7 +87,7 @@ describe('ContrastReport (spec §9 contrast badges)', () => {
     render(<ContrastReport theme={resolveTheme([])} />);
     for (const name of ['Light contrast', 'Dark contrast']) {
       const table = screen.getByRole('table', { name });
-      expect(within(table).getAllByRole('row')).toHaveLength(12); // header + 11 pairs
+      expect(within(table).getAllByRole('row')).toHaveLength(13); // header + 12 pairs (the link pair joined in FormKit spec §T.6)
       expect(within(table).queryByText('Fail')).toBeNull();
     }
   });

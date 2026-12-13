@@ -28,3 +28,22 @@ describe('BreakpointTabs', () => {
     expect(useFormDocumentStore.getState().activeBreakpoint).toBe('phone')
   })
 })
+
+describe('BreakpointTabs in note scope (D4)', () => {
+  const NOTE_HINT = 'A note opens at popup width. On every device it uses the Phone arrangement when one exists.'
+  it('says how a note is arranged, under the tabs, only while a note is being edited', () => {
+    useFormDocumentStore.getState().openForNode('n', {
+      version: 2,
+      sections: [
+        { id: 'c', role: 'content', rows: [] },
+        { id: 'n1', role: 'note', title: 'Why', rows: [] },
+      ],
+    })
+    const { unmount } = render(<BreakpointTabs />)
+    expect(screen.queryByText(NOTE_HINT)).toBeNull()
+    unmount()
+    useFormDocumentStore.getState().setActiveNote('n1')
+    render(<BreakpointTabs />)
+    expect(screen.getByText(NOTE_HINT)).toBeTruthy()
+  })
+})

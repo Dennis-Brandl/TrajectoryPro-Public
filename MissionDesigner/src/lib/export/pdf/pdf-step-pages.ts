@@ -108,6 +108,53 @@ export function stripHtml(html: string): string {
 }
 
 /**
+ * Prints a web link's address after its text: `<a href="U">T</a>` becomes `T [U]`, or just `T`
+ * when the text is the address itself. A note link (no href) keeps only its text. Run before
+ * stripHtml, which decodes the entities in the address (`&amp;` prints as `&`).
+ */
+export function linksToText(html: string): string {
+  return html.replace(/<a\b([^>]*)>([\s\S]*?)<\/a>/g, (_m, attrs: string, inner: string) => {
+    const href = /(?:^|\s)href="([^"]*)"/.exec(attrs)?.[1]
+    if (href === undefined || href === '') return inner
+    const text = stripHtml(inner)
+    return text === stripHtml(href) ? inner : `${inner} [${href}]`
+  })
+}
+
+/**
+ * Puts each list item on its own line: `\u2022 ` for bullets, `1. ` for numbered items, nested
+ * items indented two spaces per level. Lists are flattened innermost first, each with its own
+ * counter; `<p>` inside an item adds no blank line. Run before stripHtml.
+ */
+export function listsToText(html: string): string {
+  const innermost = /<(ul|ol)\b[^>]*>((?:(?!<(?:ul|ol)\b)[\s\S])*?)<\/\1>/g
+  let out = html
+  for (let guard = 0; guard < 50 && /<(?:ul|ol)\b/.test(out); guard++) {
+    out = out.replace(innermost, (_m, kind: string, inner: string) => {
+      let n = 0
+      const lines: string[] = []
+      for (const m of inner.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/g)) {
+        n += 1
+        const pieces = m[1]!
+          .replace(/<\/p>\s*<p\b[^>]*>/g, '<br>')
+          .replace(/<\/?p\b[^>]*>/g, '')
+          .split('<br>')
+        const [first = '', ...rest] = pieces
+        lines.push(`${kind === 'ol' ? `${n}. ` : '\u2022 '}${first}`)
+        for (const r of rest) if (r.trim() !== '') lines.push(`  ${r}`)
+      }
+      return `<br>${lines.join('<br>')}<br>`
+    })
+  }
+  return out
+}
+
+/** Form text as plain print text: links print their address, list items get their own lines. */
+function printText(html: string): string {
+  return stripHtml(listsToText(linksToText(html)))
+}
+
+/**
  * Returns the display badge label for a node type.
  */
 function getTypeLabel(nodeType: string): string {
@@ -244,19 +291,37 @@ function esignatureBoxHeight(
   )
 }
 
+/** Line spacing of text and header blocks, as a multiple of the font size (passed to doc.text). */
+const TEXT_LINE_FACTOR = 1.15
+
+/**
+ * A text or header block's print lines, with the font it is drawn in. Measuring and drawing both
+ * call this, so they split the same lines (list items included) at the same width and weight.
+ */
+function textBlockLines(
+  doc: jsPDF,
+  block: Extract<Block, { type: 'text' | 'header' }>,
+  width: number,
+): { lines: string[]; fs: number } {
+  const fs = blockFontSize(block.size, block.type === 'header' ? 9 : 7)
+  doc.setFontSize(fs)
+  const bold = block.type === 'header' || block.fontWeight === 'bold'
+  doc.setFont('helvetica', bold ? 'bold' : 'normal')
+  return { lines: doc.splitTextToSize(printText(block.content ?? ''), width) as string[], fs }
+}
+
+/** Height a text block's lines take when drawn from `y + fs` (first baseline) at TEXT_LINE_FACTOR,
+ *  with room for the last line's descent. */
+function textBlockHeight(lineCount: number, fs: number): number {
+  return fs + Math.max(0, lineCount - 1) * fs * TEXT_LINE_FACTOR + fs * 0.3 + 1
+}
+
 function blockIntrinsicHeight(doc: jsPDF, block: Block, width: number): number {
   switch (block.type) {
-    case 'text': {
-      const fs = blockFontSize(block.size, 7)
-      doc.setFontSize(fs)
-      const lines = doc.splitTextToSize(stripHtml(block.content ?? ''), width)
-      return lines.length * fs * 0.55 + 3
-    }
+    case 'text':
     case 'header': {
-      const fs = blockFontSize(block.size, 9)
-      doc.setFontSize(fs)
-      const lines = doc.splitTextToSize(stripHtml(block.content ?? ''), width)
-      return lines.length * fs * 0.55 + 3
+      const { lines, fs } = textBlockLines(doc, block, width)
+      return textBlockHeight(lines.length, fs)
     }
     case 'textInput':
       return 12
@@ -339,6 +404,46 @@ function measureFormBands(doc: jsPDF, formDocument: FormDocument, gridWidth: num
   return bands
 }
 
+const NOTE_TITLE_HEIGHT = 12
+const GRID_PAD = 4
+
+/** Height of the framed grid for a form's non-note sections; 0 when it has no bands. */
+function formGridHeight(doc: jsPDF, formDocument: FormDocument): number {
+  const gridWidth = CONTENT_WIDTH * 0.7
+  const bands = measureFormBands(doc, formWithoutNotes(formDocument), gridWidth)
+  if (bands.length === 0) return 0
+  return bands.reduce((s, b) => s + b.height + 3 + (b.footerGap ? 4 : 0), GRID_PAD * 2)
+}
+
+function formWithoutNotes(formDocument: FormDocument): FormDocument {
+  return { ...formDocument, sections: formDocument.sections.filter((s) => s.role !== 'note') }
+}
+
+/**
+ * Prints each note after the form under a bold `Note: <title>` line, laid out as a form of its own
+ * (notes hold only text, header, image and divider blocks). Page breaks follow the form's rules.
+ */
+function renderNotes(
+  doc: jsPDF,
+  formDocument: FormDocument,
+  images: Map<string, string> | undefined,
+  startY: number,
+  step?: FormStepContext,
+): number {
+  let y = startY
+  for (const note of formDocument.sections.filter((s) => s.role === 'note')) {
+    const noteForm: FormDocument = { version: 2, sections: [{ ...note, role: 'content' }] }
+    // Reserve the title plus what the note's grid will ask for, so the title never sits alone at a page foot.
+    y = ensureSpace(doc, y, NOTE_TITLE_HEIGHT + Math.min(formGridHeight(doc, noteForm), 200))
+    doc.setFontSize(8)
+    doc.setTextColor(PDF_COLORS.BLACK)
+    doc.setFont('helvetica', 'bold')
+    doc.text(`Note: ${note.title ?? note.id}`, MARGIN, y + 8)
+    y = renderFormDocumentGrid(doc, noteForm, images, y + NOTE_TITLE_HEIGHT, step)
+  }
+  return y
+}
+
 /**
  * Renders the v2 form document as a schematic tablet-resolution grid.
  * @returns Y position after the grid area
@@ -353,8 +458,8 @@ export function renderFormDocumentGrid(
   const gridWidth = CONTENT_WIDTH * 0.7
   const gridLeft = MARGIN + (CONTENT_WIDTH - gridWidth) / 2
 
-  const bands = measureFormBands(doc, formDocument, gridWidth)
-  if (bands.length === 0) return startY
+  const bands = measureFormBands(doc, formWithoutNotes(formDocument), gridWidth)
+  if (bands.length === 0) return renderNotes(doc, formDocument, images, startY, step)
   const PAD = 4
   const totalHeight = bands.reduce((s, b) => s + b.height + 3 + (b.footerGap ? 4 : 0), PAD * 2)
 
@@ -377,7 +482,7 @@ export function renderFormDocumentGrid(
     cursorY += band.height + 3
   }
 
-  return gridTop + totalHeight + 6
+  return renderNotes(doc, formDocument, images, gridTop + totalHeight + 6, step)
 }
 
 function renderFormBlock(
@@ -391,22 +496,12 @@ function renderFormBlock(
   step?: FormStepContext,
 ): void {
   switch (block.type) {
-    case 'text': {
-      const fs = blockFontSize(block.size, 7)
-      doc.setFontSize(fs)
-      doc.setTextColor(block.color ?? PDF_COLORS.BLACK)
-      doc.setFont('helvetica', block.fontWeight === 'bold' ? 'bold' : 'normal')
-      const lines = doc.splitTextToSize(stripHtml(block.content ?? ''), pdfW)
-      doc.text(lines, pdfX, pdfY + fs, { maxWidth: pdfW })
-      break
-    }
+    case 'text':
     case 'header': {
-      const fs = blockFontSize(block.size, 9)
-      doc.setFontSize(fs)
+      // The same lines blockIntrinsicHeight measured, at the line spacing it measured them with.
+      const { lines, fs } = textBlockLines(doc, block, pdfW)
       doc.setTextColor(block.color ?? PDF_COLORS.BLACK)
-      doc.setFont('helvetica', 'bold')
-      const lines = doc.splitTextToSize(stripHtml(block.content ?? ''), pdfW)
-      doc.text(lines, pdfX, pdfY + fs, { maxWidth: pdfW })
+      doc.text(lines, pdfX, pdfY + fs, { lineHeightFactor: TEXT_LINE_FACTOR })
       break
     }
     case 'textInput': {

@@ -195,3 +195,38 @@ describe('button job and per-device size', () => {
     expect(validateFormDocument(doc).ok).toBe(false)
   })
 })
+
+describe('note sections', () => {
+  const note = (over: Record<string, unknown> = {}, blocks: unknown[] = [{ id: 'nb1', type: 'text', content: 'hi' }]) =>
+    ({ id: 'n1', role: 'note', title: 'Drive coupling', rows: [{ id: 'nr1', blocks }], ...over }) as unknown as FormDocument['sections'][number]
+  const withNote = (n: FormDocument['sections'][number]): FormDocument => {
+    const d = validDoc()
+    d.sections.push(n)
+    return d
+  }
+
+  it('accepts a valid note', () => {
+    const r = validateFormDocument(withNote(note()))
+    expect(r.errors).toEqual([])
+    expect(r.ok).toBe(true)
+  })
+  it('rejects a note with no title', () => {
+    const n = note() as unknown as Record<string, unknown>
+    delete n.title
+    expect(validateFormDocument(withNote(n as never)).ok).toBe(false)
+  })
+  it('rejects a note title of 81 characters, accepts 80', () => {
+    expect(validateFormDocument(withNote(note({ title: 'x'.repeat(81) }))).ok).toBe(false)
+    expect(validateFormDocument(withNote(note({ title: 'x'.repeat(80) }))).ok).toBe(true)
+  })
+  it('rejects a note holding a textInput', () => {
+    const r = validateFormDocument(withNote(note({}, [{ id: 'nb1', type: 'textInput', fieldName: 'a' }])))
+    expect(r.ok).toBe(false)
+    expect(r.errors.join('\n')).toContain('note "Drive coupling": block type textInput is not allowed in a note')
+  })
+  it('rejects a content section with a title', () => {
+    const d = validDoc()
+    ;(d.sections[0] as unknown as Record<string, unknown>).title = 'Nope'
+    expect(validateFormDocument(d).ok).toBe(false)
+  })
+})

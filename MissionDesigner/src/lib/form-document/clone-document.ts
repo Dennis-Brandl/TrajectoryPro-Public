@@ -11,7 +11,7 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
-import { pruneRowsAt, type FormDocument } from '@mission/form-schema'
+import { pruneRowsAt, rewriteNoteLinks, type FormDocument } from '@mission/form-schema'
 import { generateOID, WORKER_INTERNAL } from '@/lib/snowflake'
 
 /**
@@ -25,8 +25,12 @@ import { generateOID, WORKER_INTERNAL } from '@/lib/snowflake'
  */
 export function cloneFormDocument(doc: FormDocument): FormDocument {
   const clone = structuredClone(doc)
+  // Old -> new ids of the note sections, so links in text and header blocks follow their note.
+  const noteIds = new Map<string, string>()
   for (const section of clone.sections) {
+    const oldId = section.id
     section.id = generateOID(WORKER_INTERNAL)
+    if (section.role === 'note') noteIds.set(oldId, section.id)
     // Old -> new ids within this section, so the Tablet/Phone arrangements (`rowsAt`) point at
     // the clone's blocks, not the original's. A layout row that shares a desktop row's id keeps
     // sharing it; any other layout row gets a fresh id too.
@@ -59,5 +63,11 @@ export function cloneFormDocument(doc: FormDocument): FormDocument {
       }
     }
   }
+  // A link to a note the document does not have is unlinked (inner markup kept).
+  for (const section of clone.sections)
+    for (const row of section.rows)
+      for (const block of row.blocks)
+        if (block.type === 'text' || block.type === 'header')
+          block.content = rewriteNoteLinks(block.content, (id) => noteIds.get(id) ?? null)
   return { ...clone, sections: clone.sections.map(pruneRowsAt) }
 }

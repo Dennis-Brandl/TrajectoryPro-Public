@@ -1,11 +1,23 @@
 # Trajectory Pro — Mission FormKit Implementation Specification
 
-Version: 1.2 (2026-11-14). Reference code: superproject `32a6da8e`, MissionFormKit `963b03b`
-(`@mission/form-schema`, `@mission/form-tokens`, `@mission/form-renderer` 0.1.0), Mission Pilot 2.2.3,
-Mission Engine 1.2.2 — the code with the Appendix X rulings of 2026-11-14 and the fixed-row layout of
-§L.3. Line references (`[src: …]`) were taken from the 1.0 code (superproject `53a03ed7`, FormKit
-`2fa7e88`) and may be a few lines off in files those changes touched; a reference without a line
-number names the place by file and symbol.
+Version: 1.3 (2026-12-12). Reference code for the 1.2 content: superproject `32a6da8e`, MissionFormKit
+`963b03b` (`@mission/form-schema`, `@mission/form-tokens`, `@mission/form-renderer` 0.1.0), Mission
+Pilot 2.2.3, Mission Engine 1.2.2 — the code with the Appendix X rulings of 2026-11-14 and the
+fixed-row layout of §L.3. Line references (`[src: …]`) were taken from the 1.0 code (superproject
+`53a03ed7`, FormKit `2fa7e88`) and may be a few lines off in files those changes touched; a reference
+without a line number names the place by file and symbol.
+
+**Changes in 1.3 (2026-12-12): rich text sizes, links and notes.** The section `role` `note` and
+`title` (§F.1, §F.2); the allowed-block rule for notes (§F.4, §F.5); inline size, web links and note
+links in text (§R.1); a new §R.14 Notes; the `link` colour and its derivation (§T.1, §T.6); the guard
+reaching text in a note (§T.4); the note popup in the platform table and the security notes (§P.1,
+§P.4); twelve rulings of 2026-12-12 (Appendix X, X.15–X.26); checklist items 15–19 (§C.2). The form
+document stays `version: 2`. Behaviour for documents without notes, sizes or links is unchanged,
+except that every web link now opens in a new tab (X.17) and `form`, `area` and `map` elements are
+removed from authored HTML (§R.1, §P.4). Reference code for the 1.3 content is the
+`feature/rich-text-notes` work in MissionFormKit `packages/form-schema/src/notes.ts`,
+`packages/form-renderer/src/sanitize.ts`, `NoteDialog.tsx`, `FormDocumentView.tsx`, `controls.css`
+and `layout.css`; the link colour (§T.6) is built after the renderer, in `mission-control-db`.
 
 ---
 
@@ -105,10 +117,10 @@ private state (timer runs and the set of settled timers). Everything else belong
 |---|---|---|
 | 1 | F.1–F.6 | Form document JSON |
 | 2 | L.1–L.8 | Screen types and layout |
-| 3 | R.0–R.13 | Blocks |
+| 3 | R.0–R.14 | Blocks and notes |
 | 4 | V.1–V.5 | Values, events, completion gate |
 | 5 | K.1–K.6 | Buttons and the fixed button row |
-| 6 | T.1–T.5 | Theme, tokens, colour guard |
+| 6 | T.1–T.6 | Theme, tokens, colour guard, link colour |
 | 7 | H.1–H.13 | The host |
 | 8 | P.1–P.6 | Platform notes for native ports |
 | App. X | | Behaviour notes and open points |
@@ -132,8 +144,9 @@ private state (timer runs and the set of settled timers). Everything else belong
 No other root field is allowed (`additionalProperties: false`).
 [src: schema/types.ts:277-280; schema/schema/form-document.json (root)]
 
-Hierarchy: **document → sections → rows → blocks**. A section is either `content` (scrolls) or
-`footer` (stays at the bottom). A row is one 12-column grid. A block is one element on the screen.
+Hierarchy: **document → sections → rows → blocks**. A section is `content` (scrolls),
+`footer` (stays at the bottom) or `note` (a popup opened from a link in the text, §R.14; it is not
+part of the screen). A row is one 12-column grid. A block is one element on the screen.
 
 ## F.2 Section, Row, LayoutRow
 
@@ -142,9 +155,15 @@ Hierarchy: **document → sections → rows → blocks**. A section is either `c
 | Field | Type | Rule |
 |---|---|---|
 | `id` | string, min length 1 | Required. |
-| `role` | `"content"` \| `"footer"` | Required. |
+| `role` | `"content"` \| `"footer"` \| `"note"` | Required. |
+| `title` | string, 1–80 characters | Required when `role` is `note`; not allowed on any other role. Plain text: no `{{Name}}` substitution, no markup. |
 | `rows` | `Row[]` | Required; may be empty. The **desktop** arrangement and the only place blocks live. |
 | `rowsAt` | `{ tablet?: LayoutRow[], phone?: LayoutRow[] }` | Optional per-screen re-arrangement by block id (§L.4). |
+
+A `note` section holds only `text`, `header`, `image` and `divider` blocks (§F.4, §F.5). It may use
+`rowsAt` like any section (§R.14). Sections may appear in any order; a reader picks them by role, so
+a note may sit anywhere in the array. Rows, blocks and ids inside a note follow every other rule of
+this part.
 
 **Row**
 
@@ -199,6 +218,7 @@ Hierarchy: **document → sections → rows → blocks**. A section is either `c
 
 Every block has `id` (string, min length 1, required), `type` (required) and optional `layout`.
 No block allows fields beyond those listed (`additionalProperties: false`). There are twelve types.
+A block in a `note` section must be one of `text`, `header`, `image`, `divider`.
 [src: schema/types.ts:81-242; form-document.json#/definitions/block]
 
 ### F.4.1 `text` and `header`
@@ -309,8 +329,12 @@ schema/validation.ts:72-73; pilot/screens/TaskScreen.tsx:337]
 ## F.5 Document validation
 
 A document is **valid** when it satisfies the JSON Schema `schema/schema/form-document.json` (draft-07)
-**and** every `id` of a section, row or block is unique across the whole document. Error strings are
-`"<instancePath or /> <message>"` and `"duplicate id: <id>"`. [src: schema/validate.ts:31-49]
+**and** every `id` of a section, row or block is unique across the whole document **and** every block
+of a `note` section is a `text`, `header`, `image` or `divider` block. Error strings are
+`"<instancePath or /> <message>"`, `"duplicate id: <id>"` and
+`"note \"<title>\": block type <type> is not allowed in a note"`. The schema also requires `title` on a
+note (1–80 characters) and refuses it on any other role. [src: schema/validate.ts:31-60;
+schema/notes.ts; form-document.json#/definitions/section]
 
 `rowsAt` layout-row ids are **not** part of the uniqueness check, and `blockIds` are not checked for
 existence — the renderer tolerates stale ids (§L.4).
@@ -542,15 +566,19 @@ itself; it reports changes as `fieldChange` events (§V.2).
 ## R.1 Text and header
 
 - `content` is **HTML**. It MUST be sanitized before display (the reference uses DOMPurify's `html`
-  profile; script, event handlers and `javascript:` URLs never survive). If sanitization cannot run,
-  the renderer MUST fail rather than show unsanitized markup. [src: renderer/sanitize.ts:20-30]
-- The HTML Designer produces is TipTap StarterKit output plus coloured spans: `<p>`, `<br>`,
-  `<strong>`, `<em>`, `<s>`, `<u>`, `<code>`, `<a href>`, `<h1>`–`<h6>`, `<ul>`/`<ol>`/`<li>`,
-  `<blockquote>`, `<pre>`, `<hr>`, and `<span style="color: …">`. A single paragraph is stored
+  profile; script, event handlers and `javascript:` URLs never survive). `form`, `area` and `map`
+  elements are removed too (their text stays), so hand-written HTML cannot navigate the task screen
+  with a form action or an image map. If sanitization cannot run, the renderer MUST fail rather than
+  show unsanitized markup. [src: renderer/sanitize.ts:20-30]
+- The HTML Designer produces is TipTap StarterKit output plus coloured and sized spans: `<p>`, `<br>`,
+  `<strong>`, `<em>`, `<s>`, `<u>`, `<code>`, `<a href>`, `<a data-note>`, `<h1>`–`<h6>`,
+  `<ul>`/`<ol>`/`<li>`, `<blockquote>`, `<pre>`, `<hr>`, `<span style="color: …">` and
+  `<span data-size="…" data-size-tablet="…" data-size-phone="…">`. A single paragraph is stored
   unwrapped (plain inline HTML). Older documents may hold plain text with newlines.
   [src: MissionDesigner/src/components/form-designer/v2/content-editor/ContentEditorDialog.tsx:70,107-109]
   A native renderer MUST support at least bold, italic, line breaks, paragraphs and coloured spans,
-  and SHOULD support the rest; unknown markup MUST degrade to its text.
+  and SHOULD support the rest; unknown markup MUST degrade to its text. A native renderer that shows
+  text and header blocks MUST also support inline size, web links and note links as described below.
 - In **text** blocks, whitespace and newlines are kept as written (`white-space: pre-wrap`). In
   **header** blocks they collapse as in normal HTML (a newline is a space). [src: renderer/controls.css:32,37]
 - `{{Name}}` tokens have already been replaced by the engine before the document arrives (values are
@@ -564,6 +592,62 @@ itself; it reports changes as `fieldChange` events (§V.2).
 - `color` colours the whole block, through the contrast guard (§T.4). Colours on spans inside the HTML
   go through the same guard one by one; a dropped span colour leaves the text and its other styling.
   [src: renderer/blocks/common.tsx:144-161]
+
+**Inline size.** `<span data-size="lg">…</span>` sets the font size of its text to the §T.1 type size
+of that step on every screen type. A span may also carry a per-screen value, with the same inheritance
+as the block's `size` and `sizeAt` (§L.2): `data-size-tablet` applies on tablet and phone screens
+(form width under 1024), `data-size-phone` on phone screens (under 600), so the size drawn is
+phone ?? tablet ?? `data-size`, and with none of them the block's own size. Example:
+`<span data-size="lg" data-size-tablet="md" data-size-phone="sm">`. A span may carry any of the three,
+including only an override (`<span data-size-phone="sm">` is the block's size on desktop and tablet).
+Each value is one of `xs sm md lg xl 2xl 3xl`; a value outside the seven is ignored on its own (the
+others on the span still apply), and a span with no valid value is drawn as if it had none. The width
+is the one the block sizes use: the form's, or a note popup's own (§R.14). A span may also carry
+`style="color: …"`. Spans may nest; an inner span wins on the screens it sets, and the outer size shows on the others. The size is multiplied by the host's text
+scale like every other form type size (§T.3). [src: renderer/sanitize.ts (linkPass);
+renderer/controls.css (`[data-size]` rules and the two `@container tfk` blocks after them);
+form-schema/src/resolve.ts `resolveInlineSize`]
+
+**Web links.** `<a href="…">text</a>`.
+
+- Allowed schemes: `http`, `https`, `mailto` (case-insensitive, after trimming leading and trailing
+  whitespace as a browser would). No `target` is stored; if a stored document carries one it is ignored.
+- The scheme is checked at display time, **after** `{{Name}}` substitution. An address may therefore be
+  a token (`href="{{SopUrl}}"`); the value is HTML-escaped but not URL-encoded (engine spec A.7.1, B.5.6).
+- Editors only: a host that shows forms before parameters are filled (an editor canvas or preview)
+  MAY keep a link whose address contains a `{{token}}` as an inert styled link — drawn as a link, with
+  no address, not focusable and not clickable (the reference renderer's `tokenLinks` prop). A runtime
+  host MUST NOT: it substitutes first, and an address that is still not allowed is plain text.
+- A link whose address has no allowed scheme — including no scheme at all (`www.site.com/sop`,
+  `/docs/sop.pdf`) and `javascript:`, `data:`, `file:` — is **not a link**: the renderer removes the
+  address (and any `target` or `rel`) and keeps the text, which is drawn as ordinary text.
+- Every web link opens **outside the form**: in a new browser tab on the web (`target="_blank"`,
+  `rel="noopener noreferrer"`, set by the renderer, never taken from the document) and in the system
+  browser on a native port. It never replaces the operator's task screen. This applies to every
+  document, including ones written before notes existed (Appendix X, X.17).
+- Drawn underlined, in the link colour (§T.6). A colour the author set on the link text wins over the
+  link colour when the coloured span is inside the link or directly around it (the link is the span's
+  child); the underline stays. The author's colour still goes
+  through the guard (§T.4).
+- A visible focus ring (the §T.1 focus ring). Opening a link raises no form event.
+
+**Note links.** `<a data-note="n1">text</a>`, with **no** `href`. The value is the `id` of a `note`
+section of the same document.
+
+- Drawn like a web link in the link colour, but with a **dotted** underline instead of a solid one, so
+  the two read differently (Appendix X, X.18); the pointer is the hand. A native port whose text
+  system has no dotted underline MAY draw it solid. The link is a button for
+  assistive technology and is reachable by keyboard; **Enter** and **Space** open it, as does a click or
+  tap. (Space MUST NOT scroll the page.) Opening shows the note's popup (§R.14). Nothing is reported
+  to the host.
+- If `data-note` names no `note` section of the document, the link is **not a link**: the renderer
+  drops the anchor and keeps its inner content as plain text. A section with `role: "note"` whose
+  `title` is missing or blank (an invalid document) is not a note (§R.14).
+- If a stored note link also has an `href`, the `href` is removed. A link is a note link or a web
+  link, never both.
+- A note link inside a note is not a link either (§R.14).
+- Note ids are the document's, so they are fixed by whatever copies the document; a host never
+  resolves them.
 
 ## R.2 Field label (shared)
 
@@ -738,6 +822,77 @@ label gets a hidden name of just "Required" (ruling 2026-11-14, X.8); a radio gr
 points at its error message; the e-signature error is an alert. A native port SHOULD map these to the
 platform's accessibility properties (content description, error text, `isRequired`/state description).
 [src: renderer/blocks/common.tsx:87-101; renderer/blocks/TextInputBlockView.tsx:38,76,79-80]
+
+## R.14 Notes
+
+A **note** is a section with `role: "note"` and a `title` (§F.2). A section with `role: "note"` whose
+title is missing or blank is not a note: it is never shown, and links to it are plain text. It holds extra detail for a step —
+formatted text and pictures — that the operator opens from a note link (§R.1) instead of having it
+fill the form. It belongs to one step's form; two steps that need the same note each carry a copy.
+
+**Not part of the screen.** A note is never drawn with the form. Every code path that draws the
+form's sections (the content area, the footer, a record of what was shown) MUST skip `note` sections.
+A reader that does not know the role MUST ignore the section, not draw it inline. A note holds no
+input, so the gate (§V.3), the values map, the buttons and the signature find nothing in it; a timer,
+button, input or signature block cannot appear in one.
+
+**Blocks.** `text`, `header`, `image` and `divider` only (§F.4). A block of any other type found in a
+note MUST be skipped, not drawn. Parameters in the text blocks and `src` of images are substituted by
+the engine like the rest of the document (§H.2); the title is **not** substituted. Images in a note
+resolve the same way as images on the form (§R.7, §H.10).
+
+**Opening.** A click or tap, or Enter or Space with the note link focused (§R.1). Opening a note while
+another is open is not possible: the popup is modal. Opening does not change values, timers, the
+gate or the fixed button row; the form behind it is untouched. **No event is raised** when a note
+opens or closes (§V.2 has no note event), and nothing is recorded or reported to the host.
+
+**The popup.** A modal dialog, drawn above the form and everything the host draws around it (the
+host's header, task bar and menus). It has a title bar — the note's `title` as a level-2 heading and a
+close button labelled `Close note` (at least 44 px square, showing ✕) — and a body below it holding
+the note's rows. The title bar stays in place; only the body scrolls. The popup is named by its
+title for assistive technology.
+
+| Where | Shape |
+|---|---|
+| Viewport (the window) narrower than 600 px | A **bottom sheet**: full viewport width, fixed to the bottom, rounded top corners, no side margin, at most **85 %** of the viewport height. |
+| Otherwise | A **centred panel** at most **32 rem** (512 px) wide and 85 % of the viewport height; it is never wider than the viewport minus 2 rem. |
+
+Surface, text, border and radius come from the form tokens (§T.1): the popup background is `surface`,
+its text `text`, its corners the control radius. The centred panel has an outline in `border`; the
+outline is required on the centred panel only (a bottom sheet MAY omit it). The area behind it is
+dimmed with black at 50 % opacity, or with the platform's own modal dim for that dialog shape. (The sheet shape follows the **viewport** width, not the form's container
+width, because a modal dialog is drawn outside the form's container.)
+
+**Rows inside a note.** The body is its own container; its width, not the form's, decides the row
+arrangement (§L.4). A body narrower than **600 px** uses the section's `rowsAt.phone`; a body of 600 px
+or wider uses `rowsAt.tablet`. A note **never** uses the desktop arrangement, even in a wide panel
+(a 32 rem panel is at most 512 px of body, so in practice the tablet case arises only when a host
+makes the popup wider than 600 px). Where `rowsAt` has no entry for that screen type, the section's
+`rows` are used, as everywhere else (§L.4). Until the body has been measured, a port draws the phone
+arrangement when the form itself is on a phone-width screen and the tablet arrangement otherwise. The
+cascade of §L.2 for span, order, visibility and size follows the same tier (a note on a phone-width
+body is a phone). Blocks inside a note never emit events; every field control is absent anyway.
+
+**Closing.** The popup closes on its close button, on Escape where the platform delivers Escape (MUST
+on the web, SHOULD on a native port), on the platform Back gesture or button (it closes the popup and
+nothing else, and the host MUST NOT also act on that Back; nor may a host act on the Escape that
+closes it), and on a tap on the dimmed area outside the panel. A press that starts inside the popup
+and is released outside (a text selection) does not close it. Closing leaves the form exactly as it was.
+
+**Focus.** Opening moves focus into the popup. Closing returns focus to the note link that opened it,
+if that link is still on the screen: MUST on the web, SHOULD on a touch port. While the popup is open, focus stays inside it and the form
+behind is not reachable.
+
+**Links inside a note.** Web links work as on the form (§R.1). A note link inside a note is drawn as
+plain text: a note cannot open another note.
+
+**A note that goes away.** If the document changes while a note is open and the note no longer exists,
+the popup closes. (A runtime document does not change; this concerns Designer's preview.)
+
+**Edit mode** (§R.0). Note links are inert and no popup opens; Designer shows notes in its own editor.
+
+[src: schema/notes.ts; renderer/NoteDialog.tsx; renderer/FormDocumentView.tsx:121-195;
+renderer/layout.css:187-255; renderer/sanitize.ts]
 
 ---
 
@@ -971,9 +1126,15 @@ Colours:
 | `accent` | `#3b82f6` | `#3b82f6` | Primary buttons, focus ring, check/radio marks |
 | `accentText` | `#ffffff` | `#ffffff` | Text on primary buttons |
 | `danger` | `#dc2626` | `#f87171` | Required asterisk, error text |
+| `link` | none stored (§T.6) | none stored (§T.6) | Web links and note links |
 
 [src: tokens/tokens/form.json] Focus ring: 2 px `accent` outline, 1 px offset.
 [src: renderer/controls.css:53]
+
+`link` is not in `form.json`. The web renderer reads the CSS variable `--form-color-link` and uses
+`--form-color-accent` when the host has not set it (`color: var(--form-color-link,
+var(--form-color-accent))`). A host that does not derive a link colour therefore draws links in the
+accent colour. How a host derives it is §T.6.
 
 ## T.2 Pilot's theme bridge
 
@@ -987,6 +1148,7 @@ per-work-center) theme so a form matches the rest of the app [src: pilot/theme/t
 | `border` | `borderStrong` |
 | `accent`, `accentText` | `accent`, `accentFg` |
 | `danger` | `alarm` |
+| `link` | the theme's derived `link` (§T.6) |
 | font family | the theme font |
 | type sizes `xs`–`2xl` | Pilot's sizes × the operator's **text scale** |
 | `3xl` | 2.5rem × text scale |
@@ -1008,7 +1170,8 @@ platform's font scale the same way, applied to text only.
 Designer authors on a light canvas, so an authored colour can vanish on a dark surface. When the host
 supplies the **surface colour** it actually draws the form on, the renderer judges every authored
 colour — text/header `color`, colours set in `style` on any element inside rich text, button `color`, divider `color`,
-fixed-row button colours — and **drops** one whose contrast against the surface is below **3 : 1**.
+fixed-row button colours, and the same on text inside a note (§R.14; the popup is drawn on the same
+`surface`) — and **drops** one whose contrast against the surface is below **3 : 1**.
 A dropped colour falls back to the theme colour; no warning is shown. [src: renderer/color-guard.ts:26,80-95;
 MissionFormKit/docs/HOST-CONTRACT.md:149-161]
 
@@ -1037,6 +1200,38 @@ re-applied on the next draw. Pilot reads it from its live theme. [src: pilot/the
 The renderer itself has no mode switch: it draws with whatever token values the host provides.
 FormKit ships a light and a dark set; Pilot follows its own light/dark/system preference and theme
 (§T.2).
+
+## T.6 Link colour
+
+Web links and note links (§R.1) are drawn in a **link colour**. It is derived from the colours in
+effect, never stored: no branding field, no document field, no migration. It is worked out once per
+mode (light, dark) from three colours: the effective **Accent**, the effective **Text** colour and
+the **raised surface** — the form panel background, which is the form's `surface` token (§T.2: Pilot's
+`surfaceRaised`). "Effective" means the colours actually in use after any fallback a host applies to
+an unreadable theme.
+
+Contrast is the WCAG 2 ratio of §T.4 step 5. The required ratio for link text is **4.5 : 1**.
+
+1. If `contrast(accent, surface) ≥ 4.5`, `link = accent`.
+2. Otherwise, for `k` = 1, 2, … 9 in that order, let `mix(k)` be Accent mixed toward Text in **OKLab**
+   with `k / 10` of Text: each of the three OKLab components of the result is
+   `accent_component × (1 − k/10) + text_component × (k/10)`, the result is converted back to sRGB,
+   clamped to 0–255 per channel and rounded to an 8-bit hex colour, and that rounded colour is the one
+   whose contrast is measured. `link` is the **first** `mix(k)` with `contrast(mix(k), surface) ≥ 4.5`
+   (10 % Text, then 20 % … up to 90 %).
+3. If none of the nine reaches 4.5 : 1, `link = text`.
+
+Text on the raised surface is already required to reach 4.5 : 1 by the theme checks, so step 3 only
+guards against an unreadable theme. The sRGB ↔ OKLab conversion is the standard one (Björn Ottosson's
+matrices, with the sRGB transfer function of §T.4 step 5); every host MUST use the same rule so that
+a link has the same colour on every platform.
+
+Accent's own check stays **3 : 1** against the raised surface (it colours buttons, not text); this
+rule never changes it, and a theme that was valid before is still valid.
+
+A host with no branding (a native port with only the default theme, for example) applies the same rule
+to the form's own `accent`, `text` and `surface`. On the web the host sets `--form-color-link`
+(Pilot: `--pilot-link`, mapped to it in `tokens.css`); a host that sets nothing gets `accent` (§T.1).
 
 ---
 
@@ -1286,6 +1481,8 @@ without the screen being rebuilt. [src: pilot/screens/TaskScreen.tsx:171-174]
 | `aspect-ratio` | Media box height | `Modifier.aspectRatio` / constraint ratio. |
 | `object-fit` | Image fitting | `ContentScale.Fit` / `Crop` / `FillBounds`. |
 | DOMPurify + `innerHTML` | Rich text | Sanitize, then map the tag set of §R.1 to spans (`HtmlCompat` with a strict allow-list, or an own parser). |
+| `<dialog>` opened with `showModal()` | Note popup (§R.14) | A modal bottom sheet on a window narrower than 600 dp, a dialog on a wider one; Back closes it. |
+| `<a target="_blank" rel="noopener noreferrer">` | Web link outside the form | An intent that opens the system browser (`ACTION_VIEW`), for `http`, `https`, `mailto` only. |
 | `<datalist>` | Combobox suggestions | Exposed dropdown with free text. |
 | `<select>` | Dropdown | Exposed dropdown menu, read-only text. |
 | `inputmode=numeric` | Number keyboard | `KeyboardType.Decimal`, plus §R.3.1 filtering. |
@@ -1307,7 +1504,10 @@ content measurement other than the line height of each grid line.
 
 ## P.4 Security
 
-- Sanitize rich text with an allow-list; never execute script or follow `javascript:` links.
+- Sanitize rich text with an allow-list; never execute script or follow `javascript:` links. Open
+  only `http`, `https` and `mailto` addresses, judged after parameters are filled in; an address with
+  any other scheme, or none, is drawn as plain text and never opened (§R.1). Never take `target` from
+  the document. Remove `form`, `area` and `map` elements from authored HTML (keep their text).
 - Never log, persist or put the signature draft into `values`.
 - Load images only through the engine route (with the session) or the authored `http(s)`/`data:` src.
 - Clear drafts on sign-out.
@@ -1323,7 +1523,9 @@ See Appendix C.
 
 ---
 
-# Appendix X — Rulings of 2026-11-14
+# Appendix X — Rulings of 2026-11-14 and 2026-12-12
+
+## Rulings of 2026-11-14
 
 Version 1.0 of this spec listed fourteen things the code did that might be defects. Each was checked
 against the code (and the layout ones measured in Chromium), the user ruled on each, and the rulings
@@ -1348,6 +1550,28 @@ was decided, so a port knows which behaviour is deliberate.
 | X.12 | After a rejected signature Pilot treated a finished timer as unfinished, so No stayed disabled. | The host keeps the set of settled timers and uses it. | §V.4, §H.6 |
 | X.13 | On a fixed-row step a footer and the row both stuck to the bottom and overlapped. | The footer flows above the row; only the row sticks. | §L.3, §K.5 |
 | X.14 | A number field of only spaces blocked the step with no error shown. | Spaces only = empty. | §R.3.1 |
+
+## Rulings of 2026-12-12
+
+While designing rich text sizes, links and notes (design of 2026-12-12), twelve choices were made
+that the user had not decided. Each was listed and the user accepted all of them on 2026-12-12; they
+are built and described in the body of this version. This table records what was decided so a port
+knows which behaviour is deliberate. The numbers follow the order of the list in the design.
+
+| # | Question | Ruling (built) | Where now |
+|---|---|---|---|
+| X.15 | Store notes as sections or as a separate list? | A note is a section with `role: "note"` and a `title`. Every walker over sections, rows and blocks (parameter substitution, package images, clone) then reaches notes with no change; a renderer that does not know the role ignores it. | §F.2, §R.14 |
+| X.16 | Can one note be shared by several steps? | No. A note belongs to one step's form; reuse is by copying the step. | §R.14 |
+| X.17 | Which web links open in a new tab? | Every one, including links in documents written before this change. A link never replaces the operator's task screen. | §R.1 |
+| X.18 | Should a note link look like a web link? | No: a note link has a dotted underline and the hand pointer; a web link has a solid underline. A native port MAY draw the note-link underline solid. | §R.1 |
+| X.19 | Can a note link to another note? | No. A note link inside a note is drawn as plain text. A note may hold web links. | §R.1, §R.14 |
+| X.20 | Can inline size differ per device? | Yes, like the block's size: `data-size` is desktop (and every screen without an override), `data-size-tablet` tablet and below, `data-size-phone` phone; phone ?? tablet ?? desktop, then the block's size. Designer's Size control for selected text writes the value of the screen tab being edited. (Revised 2026-12-12: the first answer, one size on every screen, made a size chosen on the Phone tab change Desktop and Tablet too.) | §R.1 |
+| X.21 | What happens to a note link when a block is pasted into another form that lacks the note? | Designer unlinks it: the text stays, the link goes. Pasting within the same form keeps it. (An authoring rule; a document that arrives with a dangling note link is drawn as plain text, §R.1.) | §R.1 |
+| X.22 | How does Designer's PDF export show notes? | After the step's form, under each note's title, as plain text; a web link prints as its text followed by its URL in brackets; a note link prints as its text. (Designer only; a port does not print.) | none (Designer) |
+| X.23 | Do note titles take parameters? | No. A title is plain text with no `{{Name}}` substitution. | §F.2, §R.14 |
+| X.24 | Is the content editor a dialog or in-place editing? | It stays a dialog. (Designer only.) | none (Designer) |
+| X.25 | How is an address with no allowed scheme shown after parameters are filled in? | As plain text. The scheme is checked at display time, after substitution; `www.site.com/sop` and `/docs/sop.pdf` are not links. Designer's Link popover adds `https://` to an address typed without a scheme. | §R.1 |
+| X.26 | What does "New note…" do if the text dialog is then cancelled? | The note is created at once, as its own undo step, and stays (empty and unlinked; an authoring warning flags it). "Edit note" saves the text first, then opens the note. (Designer only.) | none (Designer) |
 
 ---
 
@@ -1394,3 +1618,21 @@ same visibility, same labels and same enabled states.
     dropped; `#3b82f6` on `#0f172a` kept (≥ 3 : 1).
 13. Submit bodies and error handling exactly as §H.6–H.8; signature never in `values`, never on No.
 14. Drafts: restore only for the same step instance; cleared on success and on sign-out.
+15. Inline size: `data-size` of each of the seven steps changes the font size of its span on every
+    screen type; `data-size-tablet` (form width under 1024) and `data-size-phone` (under 600) override
+    it, phone ?? tablet ?? `data-size` ?? the block's size; a value outside the seven is ignored and
+    the span's other values kept.
+16. Web links: `http`, `https`, `mailto` open outside the form; no scheme, `javascript:` and an
+    unfilled `{{Url}}` give plain text with no address; a stored `target` is ignored; underlined; an
+    authored span colour wins over the link colour.
+17. Note links: Enter, Space and tap open the popup; dotted underline (a native port MAY draw it
+    solid); a missing, blank-titled or nested note link is plain text; no event is raised; no note is drawn with the form; no note on any screen that
+    lists the sections of a form (record, history, signature prompt).
+18. Popup: bottom sheet under 600 wide (85 % high), centred panel at most 32 rem × 85 % otherwise;
+    rows use phone under 600 body width and tablet otherwise, never desktop; closes on ✕, Escape,
+    Back and a tap outside; focus returns to the link.
+19. Link colour (§T.6): accent kept at ≥ 4.5 : 1; otherwise the first of the ten-percent OKLab mixes
+    toward Text that reaches 4.5 : 1; otherwise Text; the same hex on every platform for the same
+    three colours. Worked vectors (accent, text, surface → link): `#60a5fa`, `#0b1220`, `#ffffff` →
+    `#4474b2`; `#1e3a8a`, `#e5e7eb`, `#0f172a` → `#7b90bd`; `#1d4ed8` on `#ffffff` → `#1d4ed8`
+    (unchanged).

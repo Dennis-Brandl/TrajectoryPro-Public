@@ -66,4 +66,25 @@ describe('FormPalette', () => {
     const all = useFormDocumentStore.getState().document.sections.flatMap((s) => s.rows.flatMap((r) => r.blocks))
     expect(all).toHaveLength(1)
   })
+
+  it('with a note on the canvas offers only Text, Header, Image and Divider', () => {
+    const id = useFormDocumentStore.getState().addNote('Guard')
+    useFormDocumentStore.getState().setActiveNote(id)
+    render(<FormPalette />)
+    expect(screen.queryByText('Text Input')).toBeNull()
+    expect(screen.queryByText('E-signature')).toBeNull()
+    expect(screen.getByText('Image')).toBeTruthy()
+    const offered = screen
+      .getAllByRole('button')
+      .map((b) => b.textContent)
+      .filter(Boolean)
+    expect(offered).toEqual(['Text', 'Header', 'Image', 'Divider'])
+  })
+
+  it('shows a footer below the elements when given one, and hides it when collapsed', () => {
+    render(<FormPalette footer={<p>notes here</p>} />)
+    expect(screen.getByText('notes here')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse palette' }))
+    expect(screen.queryByText('notes here')).toBeNull()
+  })
 })

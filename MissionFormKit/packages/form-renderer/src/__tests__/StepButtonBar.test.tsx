@@ -126,6 +126,7 @@ describe('StepButtonBar', () => {
       signatureError: null,
       signatureHint: null,
       buttonJobs: null,
+      noteIds: new Set<string>(),
     }
     const view = (surface: string | null, color: string) =>
       render(

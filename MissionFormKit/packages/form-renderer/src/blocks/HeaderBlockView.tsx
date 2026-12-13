@@ -14,11 +14,18 @@
 import { useMemo } from 'react'
 import type { HeaderBlock } from '@mission/form-schema'
 import { sanitizeHtml } from '../sanitize'
+import { useFormRenderer } from '../context'
 import { alignClass, sizeClasses, useAuthoredColor, useGuardedHtml } from './common'
 
 export function HeaderBlockView({ block }: { block: HeaderBlock }) {
+  const { noteIds, tokenLinks = false } = useFormRenderer()
   // See TextBlockView: re-parsing on every keystroke is the default without this.
-  const html = useGuardedHtml(useMemo(() => sanitizeHtml(block.content), [block.content]))
+  const html = useGuardedHtml(
+    useMemo(
+      () => sanitizeHtml(block.content, { noteIds, keepTokenLinks: tokenLinks }),
+      [block.content, noteIds, tokenLinks],
+    ),
+  )
   const color = useAuthoredColor(block.color)
   return (
     <h2

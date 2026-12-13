@@ -53,3 +53,19 @@ export function resolveSize(
   if (bp === 'tablet') return sizeAt.tablet ?? base
   return sizeAt.phone ?? sizeAt.tablet ?? base
 }
+
+/**
+ * Inline (selected-text) size at a breakpoint, from a span's `data-size` (desktop),
+ * `data-size-tablet` and `data-size-phone`: phone ?? tablet ?? desktop, the same cascade as
+ * `resolveSize`. `undefined` means the span draws at the block's own size on that device.
+ */
+export function resolveInlineSize(
+  desktop: TypeToken | undefined,
+  tablet: TypeToken | undefined,
+  phone: TypeToken | undefined,
+  bp: BreakpointKey,
+): TypeToken | undefined {
+  if (bp === 'base') return desktop
+  if (bp === 'tablet') return tablet ?? desktop
+  return phone ?? tablet ?? desktop
+}

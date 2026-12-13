@@ -101,13 +101,19 @@ describe('FormDocumentView (P0 structural scaffold)', () => {
 
   it('renders every block variant from the kitchen-sink fixture', () => {
     const { container } = render(<FormDocumentView document={kitchenSinkDocument} />)
-    const allBlocks = kitchenSinkDocument.sections.flatMap((s) => s.rows.flatMap((r) => r.blocks))
+    const drawn = kitchenSinkDocument.sections.filter((s) => s.role !== 'note')
+    const allBlocks = drawn.flatMap((s) => s.rows.flatMap((r) => r.blocks))
     expect(allBlocks).toHaveLength(12)
     for (const block of allBlocks) {
       const el = container.querySelector(`[data-block-id="${block.id}"]`)
       expect(el, `block ${block.id}`).not.toBeNull()
       expect(el!.getAttribute('data-block-type')).toBe(block.type)
     }
+    // The fixture's note is drawn only in its popup, and its link is live.
+    const noteBlocks = kitchenSinkDocument.sections.filter((s) => s.role === 'note').flatMap((s) => s.rows.flatMap((r) => r.blocks))
+    expect(noteBlocks.length).toBeGreaterThan(0)
+    for (const block of noteBlocks) expect(container.querySelector(`[data-block-id="${block.id}"]`)).toBeNull()
+    expect(container.querySelector('a.tfk-note-link[data-note="ks-note"]')).not.toBeNull()
   })
 
   it('edit mode sets inert on every block wrapper; run mode does not', () => {

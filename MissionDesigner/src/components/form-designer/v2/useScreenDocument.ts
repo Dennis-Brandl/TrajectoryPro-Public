@@ -15,12 +15,16 @@ import { useMemo } from 'react'
 import type { FormDocument } from '@mission/form-schema'
 import { useFormDocumentStore } from '@/stores/formDocumentStore'
 import { projectForScreen } from '@/lib/form-document/screen-rows'
+import { scopeDocument } from '@/lib/form-document/note-scope'
 
-/** The open form as the active Desktop / Tablet / Phone tab shows it: that screen's rows as plain
- *  `rows`. Anything that reads rows or neighbours (canvas, drop targets, column commands) uses
- *  this; readers that only need a block's content can use the store document (same blocks). */
+/** The open form as the active Desktop / Tablet / Phone tab shows it, in the note scope being
+ *  edited (the form without its notes, or one note alone as one content section): that screen's
+ *  rows as plain `rows`. Anything that reads rows or neighbours (canvas, drop targets, column
+ *  commands) uses this; readers that only need a block's content can use the store document
+ *  (same blocks). */
 export function useScreenDocument(): FormDocument {
   const document = useFormDocumentStore((s) => s.document)
   const breakpoint = useFormDocumentStore((s) => s.activeBreakpoint)
-  return useMemo(() => projectForScreen(document, breakpoint), [document, breakpoint])
+  const noteId = useFormDocumentStore((s) => s.activeNoteId)
+  return useMemo(() => projectForScreen(scopeDocument(document, noteId), breakpoint), [document, noteId, breakpoint])
 }

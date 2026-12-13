@@ -341,10 +341,23 @@ function applyAutoColors(t: ResolvedTheme, mode: ThemeMode): void {
 }
 
 export interface EffectiveColors extends Record<ColorKey, string> {
+  /** Web and note links in form text: derived from accent, never stored (FormKit spec §T.6). */
+  link: string;
   headerFgMuted: string;
   borderStrong: string;
   headerAccent: string;
   wcAccent: string;
+}
+
+/** Accent when it reads as text on `bg` (4.5:1); otherwise accent mixed toward `text` in tenths
+ *  until it does (FormKit spec §T.6). Solo implements the same rule. */
+export function linkColor(accent: string, text: string, bg: string): string {
+  if (contrast(accent, bg) >= 4.5) return accent;
+  for (let i = 1; i <= 9; i++) {
+    const c = mixOklab(accent, text, 1 - i / 10); // third argument is the first colour's share
+    if (contrast(c, bg) >= 4.5) return c;
+  }
+  return text;
 }
 
 /** Every colour the §11 checks need, as the browser resolves tokens.css with this theme on top. */
@@ -356,13 +369,17 @@ export function effectiveColors(t: ResolvedTheme, mode: ThemeMode): EffectiveCol
   const headerFg = set.headerFg ?? def.headerFg;
   // tokens.css: light --pilot-header-accent is color-mix(in oklab, brand 45%, white); dark is brand.
   const headerAccent = mode === 'light' ? mixOklab(brand, WHITE, 0.45) : brand;
+  const accent = set.accent ?? brand;
+  const text = set.text ?? def.text;
+  const surfaceRaised = set.surfaceRaised ?? def.surfaceRaised;
   return {
     brand,
-    accent: set.accent ?? brand,
+    accent,
     accentFg: set.accentFg ?? def.accentFg,
     surface: set.surface ?? def.surface,
-    surfaceRaised: set.surfaceRaised ?? def.surfaceRaised,
-    text: set.text ?? def.text,
+    surfaceRaised,
+    text,
+    link: linkColor(accent, text, surfaceRaised),
     textMuted: set.textMuted ?? def.textMuted,
     border: set.border ?? def.border,
     headerBg,
@@ -386,6 +403,7 @@ export const CONTRAST_PAIRS: ReadonlyArray<readonly [keyof EffectiveColors, keyo
   ['headerFgMuted', 'headerBg', 4.5],
   ['borderStrong', 'surfaceRaised', 3],
   ['accent', 'surfaceRaised', 3],
+  ['link', 'surfaceRaised', 4.5],
   ['focus', 'surfaceRaised', 3],
   ['focus', 'headerBg', 3],
   ['wcAccent', 'headerBg', 3],
@@ -465,6 +483,7 @@ export const MODE_LABELS: Record<ThemeMode, string> = { light: 'Light', dark: 'D
 export const COLOR_LABELS: Record<keyof EffectiveColors, string> = {
   brand: 'Brand',
   accent: 'Accent',
+  link: 'Link text',
   accentFg: 'Text on accent',
   surface: 'Page background',
   surfaceRaised: 'Panel background',
@@ -502,7 +521,14 @@ export const COLOR_TOKENS: Record<ColorKey, string> = {
   border: '--pilot-border', headerBg: '--pilot-header-bg', headerFg: '--pilot-header-fg', focus: '--pilot-focus',
 };
 
+export const LINK_TOKEN = '--pilot-link';
+
 const decl = (name: string, value: string): string => `    ${name}: ${value};`;
+
+const DEFAULT_LINK: Record<ThemeMode, string> = (() => {
+  const empty = resolveTheme([]);
+  return { light: effectiveColors(empty, 'light').link, dark: effectiveColors(empty, 'dark').link };
+})();
 
 /** The pilot.theme layer for a resolved theme. Values are parsed enums, fixed font stacks and
  *  #rrggbb colours only — the HEX_RE re-check is belt and braces for the style-injection rule. */
@@ -520,6 +546,9 @@ export function themeCss(t: ResolvedTheme): string {
       const value = t.colors[mode][key];
       if (value !== null && HEX_RE.test(value)) lines.push(decl(COLOR_TOKENS[key], value));
     }
+    // Derived, so only a theme that moves it away from the shipped default says it.
+    const link = effectiveColors(t, mode).link;
+    if (link !== DEFAULT_LINK[mode] && HEX_RE.test(link)) lines.push(decl(LINK_TOKEN, link));
     if (lines.length > 0) blocks.push(`  :root[data-pilot-mode="${mode}"] {\n${lines.join('\n')}\n  }`);
   }
   return `${LAYER_ORDER}\n@layer pilot.theme {\n${blocks.join('\n')}\n}\n`;
@@ -589,7 +618,9 @@ export function safeResolve(site: PilotTheme, overrides: readonly PilotTheme[]):
   let layers = [...overrides];
   for (let pass = 0; pass < 4; pass++) {
     const t = resolveTheme([base, ...layers]);
-    const { failures } = checkContrast(t);
+    // A failing `link` is only ever the symptom of a failing `text` (link falls back to text),
+    // and text is reverted by its own failure. Reverting link's source would drop the accent too.
+    const failures = checkContrast(t).failures.filter((f) => f.fg !== 'link');
     if (failures.length === 0) return t;
     for (const f of failures) {
       const fg = SOURCE_OF[f.fg] ?? f.fg;

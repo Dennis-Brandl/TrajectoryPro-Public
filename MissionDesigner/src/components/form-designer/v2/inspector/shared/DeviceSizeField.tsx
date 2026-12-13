@@ -34,6 +34,7 @@ export function DeviceSizeField({
   fallback,
   onChange,
   inline = false,
+  ariaLabel = 'Text size',
 }: {
   size: TypeToken | undefined
   sizeAt?: SizeAt
@@ -41,6 +42,8 @@ export function DeviceSizeField({
   onChange: (patch: SizePatch) => void
   /** Toolbar form: no visible label (the select is named "Text size"), auto width, no bottom margin. */
   inline?: boolean
+  /** The inline select's accessible name (default "Text size"; the content editor's toolbar says "Size"). */
+  ariaLabel?: string
 }) {
   const id = useId()
   const bp = useFormDocumentStore((s) => s.activeBreakpoint)
@@ -68,7 +71,7 @@ export function DeviceSizeField({
       )}
       <select
         id={id}
-        aria-label={inline ? 'Text size' : undefined}
+        aria-label={inline ? ariaLabel : undefined}
         value={value}
         onChange={(e) => onChange(sizePatchAt(block, bp, e.target.value as TypeToken))}
         className="bg-background border border-border"

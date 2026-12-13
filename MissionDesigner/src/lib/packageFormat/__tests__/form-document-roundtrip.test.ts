@@ -151,4 +151,37 @@ describe('form_document round-trip', () => {
     const decoded = JSON.parse(Buffer.from(payloadMatch![0], 'base64').toString('utf8'))
     expect(decoded.steps[0].form_document).toEqual(doc)
   })
+
+  it('a note section, its title, its picture and the link to it survive export and import verbatim', () => {
+    const noteDoc: FormDocument = {
+      version: 2,
+      sections: [
+        {
+          id: 'content',
+          role: 'content',
+          rows: [{ id: 'r1', blocks: [{ id: 't1', type: 'text', content: 'Read <a data-note="n1">the note</a>' }] }],
+        },
+        {
+          id: 'n1',
+          role: 'note',
+          title: 'Wiring',
+          rows: [
+            {
+              id: 'nr1',
+              blocks: [
+                { id: 'ni1', type: 'image', src: 'wire.png', imageOid: 'oid-wire', layout: { aspectRatio: '16/9' } },
+              ],
+            },
+          ],
+        },
+      ],
+    }
+    const { spec, nodes } = specWithFormStep(noteDoc)
+    const exported = exportWorkflow(spec, nodes, [])
+    expect(exported.steps[0].form_document).toEqual(noteDoc)
+    const imported = importWorkflow(exported)
+    expect('error' in imported).toBe(false)
+    const reNodes = (imported as { nodes: WorkflowNode[] }).nodes
+    expect((reNodes[0].data as { formDocument?: FormDocument }).formDocument).toEqual(noteDoc)
+  })
 })

@@ -11,20 +11,22 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
-import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
-import type {
-  BreakpointKey,
-  FormDocument,
-  FormEvent,
-  FormValues,
-  Row,
-  Section,
-  SignatureDraft,
-} from '@mission/form-schema'
-import { computeValidation, documentHasRowsAt, resolveSectionRows } from '@mission/form-schema'
-import { blockLayoutClasses, blockLayoutStyle } from './blockClasses'
-import { FormRendererContext, type ButtonJobs, type TimerRun, useFormRenderer } from './context'
-import { renderBlock } from './blocks/index'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+  type RefObject,
+} from 'react'
+import type { BreakpointKey, FormDocument, FormEvent, FormValues, SignatureDraft } from '@mission/form-schema'
+import { computeValidation, documentHasRowsAt, findNote, noteSections } from '@mission/form-schema'
+import { FormRendererContext, NO_NOTE_IDS, type ButtonJobs, type TimerRun } from './context'
+import { NoteDialog } from './NoteDialog'
+import { SectionView } from './RowView'
 
 export interface FormDocumentViewProps {
   document: FormDocument
@@ -81,6 +83,18 @@ export interface FormDocumentViewProps {
    * the container queries in layout.css.
    */
   breakpoint?: BreakpointKey
+  /**
+   * Ids of notes that exist although this document does not hold them, e.g. an editor drawing
+   * the form without its note sections. A link to one is drawn as a note link; opening still
+   * needs the note in `document`, so clicking it opens nothing. See `docs/HOST-CONTRACT.md` §10.
+   */
+  knownNoteIds?: ReadonlySet<string>
+  /**
+   * Editors only (default false). A host that draws forms before parameters are filled sets it
+   * so a web link whose address holds a `{{token}}` is drawn as an inert styled link instead of
+   * plain text. A runtime host substitutes tokens and MUST NOT set it. See `docs/HOST-CONTRACT.md` §10.
+   */
+  tokenLinks?: boolean
   className?: string
 }
 
@@ -116,6 +130,13 @@ function useContainerBreakpoint(ref: RefObject<HTMLDivElement | null>, enabled: 
   return bp
 }
 
+/** The note link an event came from: the sanitizer's `<a data-note class="tfk-note-link">`. */
+function noteLinkFrom(target: EventTarget | null): HTMLElement | null {
+  if (!(target instanceof Element)) return null
+  const a = target.closest<HTMLElement>('a.tfk-note-link')
+  return a && a.dataset.note ? a : null
+}
+
 /** Stable identity, so omitting `values` does not invalidate the context every render. */
 const EMPTY_VALUES: FormValues = {}
 
@@ -131,6 +152,8 @@ export function FormDocumentView({
   surfaceColor = null,
   buttonJobs,
   breakpoint,
+  knownNoteIds,
+  tokenLinks = false,
   className,
 }: FormDocumentViewProps) {
   const [settledTimers] = useState(() => new Set<string>())
@@ -139,6 +162,51 @@ export function FormDocumentView({
   const perScreenRows = useMemo(() => documentHasRowsAt(doc), [doc])
   const measured = useContainerBreakpoint(viewportRef, perScreenRows && breakpoint === undefined)
   const tier: BreakpointKey = breakpoint ?? (perScreenRows ? measured : 'base')
+
+  // The document's own notes plus any the host knows of (knownNoteIds). Both empty keeps the
+  // shared empty set, so a form without notes never invalidates the context.
+  const noteIds = useMemo(() => {
+    const ids = noteSections(doc).map((s) => s.id)
+    if (knownNoteIds) ids.push(...knownNoteIds)
+    return ids.length === 0 ? NO_NOTE_IDS : new Set(ids)
+  }, [doc, knownNoteIds])
+
+  // The note shown in the popup. It is undefined when the document no longer holds it, and
+  // nothing opens in edit mode; either way the id is reset below.
+  const [openNoteId, setOpenNoteId] = useState<string | null>(null)
+  const noteLinkRef = useRef<HTMLElement | null>(null)
+  const openNote = openNoteId !== null && mode !== 'edit' ? findNote(doc, openNoteId) : undefined
+  useEffect(() => {
+    if (openNoteId !== null && openNote === undefined) {
+      noteLinkRef.current = null
+      setOpenNoteId(null)
+    }
+  }, [openNoteId, openNote])
+
+  const openNoteFrom = (link: HTMLElement) => {
+    noteLinkRef.current = link
+    setOpenNoteId(link.dataset.note!)
+  }
+  const onViewportClick = (event: MouseEvent<HTMLDivElement>) => {
+    if (mode === 'edit') return
+    const link = noteLinkFrom(event.target)
+    if (link) openNoteFrom(link)
+  }
+  const onViewportKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (mode === 'edit' || (event.key !== 'Enter' && event.key !== ' ')) return
+    const link = noteLinkFrom(event.target)
+    if (!link) return
+    // Space would scroll the page. Enter too is prevented: focus moves into the dialog, and the
+    // same keystroke would otherwise activate the Close note button there and shut it at once.
+    event.preventDefault()
+    openNoteFrom(link)
+  }
+  const closeNote = useCallback(() => {
+    setOpenNoteId(null)
+    const link = noteLinkRef.current
+    noteLinkRef.current = null
+    if (link?.isConnected) link.focus()
+  }, [])
 
   const contextValue = useMemo(
     () => ({
@@ -150,6 +218,8 @@ export function FormDocumentView({
       signatureHint,
       surfaceColor,
       buttonJobs: buttonJobs ?? null,
+      noteIds,
+      tokenLinks,
       timerRuns,
       emit: (event: FormEvent) => {
         if (mode !== 'run') return
@@ -176,6 +246,8 @@ export function FormDocumentView({
       signatureHint,
       surfaceColor,
       buttonJobs,
+      noteIds,
+      tokenLinks,
     ],
   )
 
@@ -195,6 +267,8 @@ export function FormDocumentView({
         className={['tfk-viewport', className].filter(Boolean).join(' ')}
         data-mode={mode}
         data-rows-breakpoint={perScreenRows ? tier : undefined}
+        onClick={onViewportClick}
+        onKeyDown={onViewportKeyDown}
       >
         <div className="tfk-scroll">
           {content.map((section) => (
@@ -208,48 +282,8 @@ export function FormDocumentView({
             ))}
           </div>
         )}
+        {openNote && <NoteDialog key={openNote.id} note={openNote} bp={tier} onClose={closeNote} />}
       </div>
     </FormRendererContext.Provider>
-  )
-}
-
-function SectionView({
-  section,
-  bp,
-  onTimerSettle,
-}: {
-  section: Section
-  bp: BreakpointKey
-  onTimerSettle: (fieldName: string) => void
-}) {
-  const rows = resolveSectionRows(section, bp)
-  return (
-    <section className="tfk-section" data-section-id={section.id} data-section-role={section.role}>
-      {rows.map((row) => (
-        <RowView key={row.id} row={row} onTimerSettle={onTimerSettle} />
-      ))}
-    </section>
-  )
-}
-
-function RowView({ row, onTimerSettle }: { row: Row; onTimerSettle: (fieldName: string) => void }) {
-  const { mode } = useFormRenderer()
-  return (
-    <div className={`tfk-row tfk-gap-${row.gap ?? 'md'}`} data-row-id={row.id}>
-      {row.blocks.map((block) => (
-        <div
-          key={block.id}
-          className={blockLayoutClasses(block.layout)}
-          style={blockLayoutStyle(block.layout)}
-          data-min-height={block.layout?.minHeight !== undefined ? '' : undefined}
-          data-max-width={block.layout?.maxWidth !== undefined ? '' : undefined}
-          data-block-id={block.id}
-          data-block-type={block.type}
-          inert={mode === 'edit' ? true : undefined}
-        >
-          {renderBlock(block, onTimerSettle)}
-        </div>
-      ))}
-    </div>
   )
 }

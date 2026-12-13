@@ -27,7 +27,7 @@ const TOKEN_OF: Record<keyof EffectiveColors, string> = {
   surfaceRaised: '--pilot-surface-raised', text: '--pilot-text', textMuted: '--pilot-text-muted', border: '--pilot-border',
   headerBg: '--pilot-header-bg', headerFg: '--pilot-header-fg', focus: '--pilot-focus',
   headerFgMuted: '--pilot-header-fg-muted', borderStrong: '--pilot-border-strong', headerAccent: '--pilot-header-accent',
-  wcAccent: '--pilot-wc-accent',
+  wcAccent: '--pilot-wc-accent', link: '--pilot-link',
 }
 
 const declared = (name: string) => new RegExp(`${name}:\\s*([^;]+);`).exec(TOKENS_CSS.replace(/\/\*[\s\S]*?\*\//g, ''))?.[1]?.trim()
@@ -54,6 +54,16 @@ describe('theme module ↔ tokens.css parity', () => {
       }
     })
   }
+
+  it('the form bridge maps --form-color-link to --pilot-link', () => {
+    expect(declared('--form-color-link')).toBe('var(--pilot-link)')
+  })
+
+  it('--pilot-link is a literal colour in the light and the dark block, not a follow of the accent', () => {
+    const css = TOKENS_CSS.replace(/\/\*[\s\S]*?\*\//g, '')
+    const decls = [...css.matchAll(/--pilot-link:\s*([^;]+);/g)].map((m) => m[1]!.trim())
+    expect(decls).toEqual([effectiveColors(resolveTheme([]), 'light').link, effectiveColors(resolveTheme([]), 'dark').link])
+  })
 
   it('font, density and radius defaults are today\'s token values', () => {
     expect(declared('--pilot-font-family')).toBe(fontStack('inter'))

@@ -17,6 +17,7 @@ import { resolveBp } from '@/lib/form-document/layout-ops'
 import { findBlock } from '@/lib/form-document/document-ops'
 import { resizeSpan as resizeSpanOp, snapSpanDelta } from '@/lib/form-document/span-resize'
 import { applyScreenEdit } from '@/lib/form-document/screen-rows'
+import { applyScopedEdit } from '@/lib/form-document/note-scope'
 import { generateOID, WORKER_INTERNAL } from '@/lib/snowflake'
 
 export interface SeamParams {
@@ -59,16 +60,19 @@ export function createSpanDragController(store: Store = useFormDocumentStore) {
     },
     move(clientX: number) {
       if (!active) return
-      const bp = store.getState().activeBreakpoint
+      const { activeBreakpoint: bp, activeNoteId } = store.getState()
       const delta = snapSpanDelta(clientX - active.startX, active.colWidthPx, active.leftSpan, active.rightSpan)
-      // The pair is adjacent in the rows of the tab being edited, which may be Tablet's or Phone's own.
+      // The pair is adjacent in the rows of the tab being edited, which may be Tablet's or Phone's
+      // own, in the scope being edited (the form, or one note) — the store's onScreen composition.
       const { leftId, rightId } = active
       store.getState().setDocument(
-        applyScreenEdit(
-          baseline,
-          bp,
-          (view) => resizeSpanOp(view, leftId, rightId, delta, bp),
-          () => generateOID(WORKER_INTERNAL),
+        applyScopedEdit(baseline, activeNoteId, (scoped) =>
+          applyScreenEdit(
+            scoped,
+            bp,
+            (view) => resizeSpanOp(view, leftId, rightId, delta, bp),
+            () => generateOID(WORKER_INTERNAL),
+          ),
         ),
       )
     },

@@ -53,6 +53,10 @@ export interface FormRendererContextValue {
   surfaceColor: string | null
   /** Host state for job buttons; null when the host passes none. */
   buttonJobs: ButtonJobs | null
+  /** Ids of the document's note sections; a note link to any other id is shown as plain text. */
+  noteIds: ReadonlySet<string>
+  /** Editors only: draw a web link whose address holds a `{{token}}` as an inert token link. */
+  tokenLinks?: boolean
   /**
    * Timer runs by block id, owned by FormDocumentView. A timer that remounts (its row changed
    * when the screen type changed) picks its run up from here instead of restarting.
@@ -66,6 +70,9 @@ export interface TimerRun {
   settledAt?: number
 }
 
+/** Shared so a context built without notes does not allocate a set per render. */
+export const NO_NOTE_IDS: ReadonlySet<string> = new Set()
+
 export const FormRendererContext = createContext<FormRendererContextValue>({
   mode: 'run',
   values: {},
@@ -76,6 +83,7 @@ export const FormRendererContext = createContext<FormRendererContextValue>({
   signatureHint: null,
   surfaceColor: null,
   buttonJobs: null,
+  noteIds: NO_NOTE_IDS,
 })
 
 export function useFormRenderer(): FormRendererContextValue {

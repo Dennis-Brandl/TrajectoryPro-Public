@@ -183,3 +183,69 @@
   .tfk-step-bar:not([data-compact]) .tfk-step-bar-left,
   .tfk-step-bar:not([data-compact]) .tfk-step-bar-right { display: none; }
 }
+
+/* Note popup (NoteDialog): a modal <dialog> opened from a note link. Centred panel, bottom sheet
+   on a phone. The viewport reset above zeroes every margin, so the dialog sets its own `auto`
+   margin back. The title bar stays put; only the body scrolls. */
+.tfk-note {
+  margin: auto;
+  border: 1px solid var(--form-color-border);
+  background: var(--form-color-surface);
+  color: var(--form-color-text);
+  border-radius: var(--form-radius-control);
+  padding: 0;
+  width: min(32rem, 100vw - 2rem);
+  max-width: min(32rem, 100vw - 2rem);
+  max-height: 85vh;
+  overflow: hidden;
+}
+.tfk-note[open] { display: flex; flex-direction: column; }
+.tfk-note::backdrop { background: rgb(0 0 0 / 0.5); }
+.tfk-note-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: var(--form-space-md, 8px);
+  padding: var(--form-space-sm, 4px) var(--form-space-sm, 4px) var(--form-space-sm, 4px) var(--form-space-md, 12px);
+  border-bottom: 1px solid var(--form-color-border);
+}
+.tfk-note-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--form-type-size-lg);
+  line-height: var(--form-type-line-height-heading);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.tfk-note-close {
+  flex: 0 0 auto;
+  min-width: 44px;
+  min-height: 44px;
+  font: inherit;
+  border: 0;
+  border-radius: var(--form-radius-control);
+  background: transparent;
+  color: var(--form-color-text);
+  cursor: pointer;
+}
+.tfk-note-close:focus-visible { outline: 2px solid var(--form-color-accent); outline-offset: 1px; }
+/* The body is the block grid's size container, named like the viewport, so the span/order/hide
+   container queries above measure the popup and not the form behind it. */
+.tfk-note-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  container-type: inline-size;
+  container-name: tfk;
+  padding: var(--form-space-md);
+}
+/* A top-layer dialog cannot use the form's container query, so the bottom sheet follows the
+   browser viewport. */
+@media (max-width: 599px) {
+  .tfk-note {
+    width: 100vw;
+    max-width: 100vw;
+    margin: auto 0 0;
+    border-radius: var(--form-radius-control) var(--form-radius-control) 0 0;
+  }
+}

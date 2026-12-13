@@ -13,6 +13,7 @@
 // limitations under the License.
 import { describe, expect, it } from 'vitest'
 import type { FormDocument } from '@mission/form-schema'
+import { noteLinkIds, noteSections } from '@mission/form-schema'
 import { cloneFormDocument } from '../clone-document'
 
 const source: FormDocument = {
@@ -108,5 +109,54 @@ describe('cloneFormDocument', () => {
     const b1 = clone.sections[0].rows[0].blocks[0] as { imageOid?: string }
     expect(b1.imageOid).toBeUndefined()
     expect('imageOid' in b1).toBe(false)
+  })
+  describe('note links', () => {
+    const withNote = (headerContent: string): FormDocument => ({
+      version: 2,
+      sections: [
+        {
+          id: 'content',
+          role: 'content',
+          rows: [
+            {
+              id: 'r1',
+              blocks: [
+                { id: 'h1', type: 'header', content: headerContent },
+                { id: 't1', type: 'text', content: 'See <a data-note="n1">the <b>note</b></a> here' },
+              ],
+            },
+          ],
+        },
+        {
+          id: 'n1',
+          role: 'note',
+          title: 'Why',
+          rows: [{ id: 'nr1', blocks: [{ id: 'nt1', type: 'text', content: 'Because' }] }],
+        },
+      ],
+    })
+    it("points every link at the clone's new note id", () => {
+      const clone = cloneFormDocument(withNote('Top <a data-note="n1">link</a>'))
+      const [note] = noteSections(clone)
+      expect(note.id).not.toBe('n1')
+      const [h, t] = clone.sections[0].rows[0].blocks as { content: string }[]
+      expect(noteLinkIds(h.content)).toEqual([note.id])
+      expect(noteLinkIds(t.content)).toEqual([note.id])
+      expect(JSON.stringify(clone)).not.toContain('data-note=\\"n1\\"')
+    })
+    it('turns a link to a note that is not in the document into plain text, keeping inner markup', () => {
+      const clone = cloneFormDocument(withNote('Top <a data-note="gone">a <i>missing</i> note</a>'))
+      const h = clone.sections[0].rows[0].blocks[0] as { content: string }
+      expect(h.content).toBe('Top a <i>missing</i> note')
+    })
+    it('keeps per-device inline sizes, also on a span around a remapped note link', () => {
+      const span = '<span data-size="lg" data-size-tablet="md" data-size-phone="sm">'
+      const clone = cloneFormDocument(
+        withNote(`${span}<a data-note="n1">big</a></span> <span data-size-phone="xs">s</span>`),
+      )
+      const [note] = noteSections(clone)
+      const h = clone.sections[0].rows[0].blocks[0] as { content: string }
+      expect(h.content).toBe(`${span}<a data-note="${note.id}">big</a></span> <span data-size-phone="xs">s</span>`)
+    })
   })
 })

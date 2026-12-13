@@ -14,12 +14,19 @@
 import { useMemo } from 'react'
 import type { TextBlock } from '@mission/form-schema'
 import { sanitizeHtml } from '../sanitize'
+import { useFormRenderer } from '../context'
 import { alignClass, sizeClasses, useAuthoredColor, useGuardedHtml } from './common'
 
 export function TextBlockView({ block }: { block: TextBlock }) {
+  const { noteIds, tokenLinks = false } = useFormRenderer()
   // Every fieldChange re-renders the whole tree, so without this each keystroke costs a
   // full DOMPurify parse of every text block on the screen.
-  const html = useGuardedHtml(useMemo(() => sanitizeHtml(block.content), [block.content]))
+  const html = useGuardedHtml(
+    useMemo(
+      () => sanitizeHtml(block.content, { noteIds, keepTokenLinks: tokenLinks }),
+      [block.content, noteIds, tokenLinks],
+    ),
+  )
   const color = useAuthoredColor(block.color)
   return (
     <div

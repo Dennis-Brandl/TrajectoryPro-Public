@@ -13,6 +13,7 @@
 // limitations under the License.
 import { create } from 'zustand'
 import { temporal } from 'zundo'
+import { NOTE_BLOCK_TYPES, findNote, noteSections, rewriteNoteLinks } from '@mission/form-schema'
 import type { Block, FormDocument } from '@mission/form-schema'
 import type { BreakpointKey } from '@mission/form-schema'
 import type { ActionLabelDraft } from '@/lib/form-document/action-labels'
@@ -44,20 +45,40 @@ import {
   projectForScreen,
   resetScreenRows as resetScreenRowsOp,
 } from '@/lib/form-document/screen-rows'
+import { applyScopedEdit, scopeDocument } from '@/lib/form-document/note-scope'
+import {
+  addNote as addNoteOp,
+  deleteNote as deleteNoteOp,
+  isValidNoteTitle,
+  renameNote as renameNoteOp,
+} from '@/lib/form-document/note-ops'
 
 const newOid = () => generateOID(WORKER_INTERNAL)
 
-/** Run a structural edit on the rows of the tab being edited (see screen-rows.applyScreenEdit). */
-function onScreen(
-  s: Pick<FormDocumentState, 'document' | 'activeBreakpoint'>,
-  edit: (view: FormDocument) => FormDocument,
-): FormDocument {
-  return applyScreenEdit(s.document, s.activeBreakpoint, edit, newOid)
+type ScopeState = Pick<FormDocumentState, 'document' | 'activeBreakpoint' | 'activeNoteId'>
+
+/** Run a structural edit on the rows of the tab being edited, in the note scope being edited
+ *  (the form without its notes, or one note alone — see note-scope / screen-rows.applyScreenEdit). */
+function onScreen(s: ScopeState, edit: (view: FormDocument) => FormDocument): FormDocument {
+  return applyScopedEdit(s.document, s.activeNoteId, (scoped) =>
+    applyScreenEdit(scoped, s.activeBreakpoint, edit, newOid),
+  )
 }
 
-/** The document as the tab being edited shows it (that screen's rows; no `rowsAt`). */
-function screenDocument(s: Pick<FormDocumentState, 'document' | 'activeBreakpoint'>): FormDocument {
-  return projectForScreen(s.document, s.activeBreakpoint)
+/** The document as the tab being edited shows it (that scope; that screen's rows; no `rowsAt`). */
+function screenDocument(s: ScopeState): FormDocument {
+  return projectForScreen(scopeDocument(s.document, s.activeNoteId), s.activeBreakpoint)
+}
+
+/** The content editor's block id, or null when that block is not in the scope the canvas edits. */
+function editorInScope(document: FormDocument, noteId: string | null, editorId: string | null): string | null {
+  if (editorId === null) return null
+  return findBlock(scopeDocument(document, noteId), editorId) ? editorId : null
+}
+
+/** A note holds only text, header, image and divider blocks. */
+function allowedInScope(activeNoteId: string | null, type: Block['type']): boolean {
+  return activeNoteId === null || (NOTE_BLOCK_TYPES as readonly string[]).includes(type)
 }
 
 export type PreviewMode = 'edit' | 'preview'
@@ -75,6 +96,8 @@ interface FormDocumentState {
   actionDirty: boolean
   // Which text/header block the WYSIWYG content editor dialog is open for (null = closed).
   contentEditorBlockId: string | null
+  /** The note the canvas edits (null = the form). UI state: not part of undo history. */
+  activeNoteId: string | null
   openForNode: (nodeId: string, document: FormDocument) => void
   close: () => void
   selectBlock: (blockId: string | null) => void
@@ -102,6 +125,14 @@ interface FormDocumentState {
   updateActionDraft: (draft: ActionLabelDraft) => void
   openContentEditor: (blockId: string) => void
   closeContentEditor: () => void
+  /** Edit one note on the canvas (null = the form). Also clears the selection. */
+  setActiveNote: (noteId: string | null) => void
+  /** Append an empty note; returns its id. One undo step; does NOT change activeNoteId.
+   *  An invalid title (see isValidNoteTitle) changes nothing and returns ''. */
+  addNote: (title: string) => string
+  renameNote: (noteId: string, title: string) => void
+  /** Remove a note and unlink every link to it (one undo step). If it was active, back to the form. */
+  deleteNote: (noteId: string) => void
 }
 
 export const useFormDocumentStore = create<FormDocumentState>()(
@@ -117,6 +148,7 @@ export const useFormDocumentStore = create<FormDocumentState>()(
       actionDraft: null,
       actionDirty: false,
       contentEditorBlockId: null,
+      activeNoteId: null,
 
       openForNode: (nodeId, document) => {
         set({
@@ -129,6 +161,7 @@ export const useFormDocumentStore = create<FormDocumentState>()(
           actionDraft: null,
           actionDirty: false,
           contentEditorBlockId: null,
+          activeNoteId: null,
         })
         useFormDocumentStore.temporal.getState().clear()
       },
@@ -143,6 +176,7 @@ export const useFormDocumentStore = create<FormDocumentState>()(
           actionDraft: null,
           actionDirty: false,
           contentEditorBlockId: null,
+          activeNoteId: null,
         }),
       selectBlock: (blockId) => set({ selection: blockId }),
       updateBlock: (blockId, patch) =>
@@ -154,6 +188,7 @@ export const useFormDocumentStore = create<FormDocumentState>()(
           return { document, selection: s.selection === blockId ? null : s.selection, isDirty: true }
         }),
       insertBlock: (type) => {
+        if (!allowedInScope(get().activeNoteId, type)) return
         const block = createDefaultBlock(type)
         set((s) => ({
           document: onScreen(s, (view) => insertBlockIntoDocument(view, block)),
@@ -193,6 +228,7 @@ export const useFormDocumentStore = create<FormDocumentState>()(
           return { document, isDirty: true }
         }),
       insertBlockAt: (type, target) => {
+        if (!allowedInScope(get().activeNoteId, type)) return
         const block = createDefaultBlock(type)
         set((s) => ({
           document: onScreen(s, (view) => insertBlockAtOp(view, block, target, s.activeBreakpoint)),
@@ -227,8 +263,15 @@ export const useFormDocumentStore = create<FormDocumentState>()(
         }),
       paste: () =>
         set((s) => {
-          if (!s.clipboard) return s
+          if (!s.clipboard || !allowedInScope(s.activeNoteId, s.clipboard.type)) return s
           const block = cloneBlockWithFreshIdentity(s.clipboard)
+          if (block.type === 'text' || block.type === 'header') {
+            // Links survive only in the form scope, and only to notes this form has.
+            const noteIds = new Set(noteSections(s.document).map((n) => n.id))
+            block.content = rewriteNoteLinks(block.content, (id) =>
+              s.activeNoteId === null && noteIds.has(id) ? id : null,
+            )
+          }
           return {
             document: onScreen(s, (view) => insertBlockIntoDocument(view, block)),
             selection: block.id,
@@ -237,8 +280,9 @@ export const useFormDocumentStore = create<FormDocumentState>()(
         }),
       resetScreenRows: () =>
         set((s) => {
-          if (s.activeBreakpoint === 'base') return s
-          const document = resetScreenRowsOp(s.document, s.activeBreakpoint)
+          const bp = s.activeBreakpoint
+          if (bp === 'base') return s
+          const document = applyScopedEdit(s.document, s.activeNoteId, (scoped) => resetScreenRowsOp(scoped, bp))
           return document === s.document ? s : { document, isDirty: true }
         }),
       setActiveBreakpoint: (bp) => set({ activeBreakpoint: bp }),
@@ -248,6 +292,37 @@ export const useFormDocumentStore = create<FormDocumentState>()(
       updateActionDraft: (draft) => set({ actionDraft: draft, actionDirty: true }),
       openContentEditor: (blockId) => set({ contentEditorBlockId: blockId }),
       closeContentEditor: () => set({ contentEditorBlockId: null }),
+      setActiveNote: (noteId) =>
+        set((s) => ({
+          activeNoteId: noteId,
+          selection: null,
+          contentEditorBlockId: editorInScope(s.document, noteId, s.contentEditorBlockId),
+        })),
+      addNote: (title) => {
+        if (!isValidNoteTitle(title)) return ''
+        const { document, noteId } = addNoteOp(get().document, title, newOid)
+        set({ document, isDirty: true })
+        return noteId
+      },
+      renameNote: (noteId, title) =>
+        set((s) => {
+          const document = renameNoteOp(s.document, noteId, title)
+          return document === s.document ? s : { document, isDirty: true }
+        }),
+      deleteNote: (noteId) =>
+        set((s) => {
+          const document = deleteNoteOp(s.document, noteId)
+          if (document === s.document) return s
+          const wasActive = s.activeNoteId === noteId
+          const activeNoteId = wasActive ? null : s.activeNoteId
+          return {
+            document,
+            isDirty: true,
+            activeNoteId,
+            selection: wasActive ? null : s.selection,
+            contentEditorBlockId: editorInScope(document, activeNoteId, s.contentEditorBlockId),
+          }
+        }),
     }),
     {
       limit: 100,
@@ -261,3 +336,16 @@ export const useFormDocumentStore = create<FormDocumentState>()(
     },
   ),
 )
+
+// activeNoteId is UI state outside undo history, so an undo/redo (or any document swap) can take
+// away the note being edited: fall back to the form (and close a content editor left on a block
+// of that note). The document is unchanged, so zundo's equality records no entry for this set.
+useFormDocumentStore.subscribe((state) => {
+  if (state.activeNoteId !== null && !findNote(state.document, state.activeNoteId)) {
+    useFormDocumentStore.setState({
+      activeNoteId: null,
+      selection: null,
+      contentEditorBlockId: editorInScope(state.document, null, state.contentEditorBlockId),
+    })
+  }
+})

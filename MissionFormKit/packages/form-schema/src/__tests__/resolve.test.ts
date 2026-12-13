@@ -12,7 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 import { describe, it, expect } from 'vitest'
-import { resolveAt, resolveScalePercent, resolveSize } from '../resolve'
+import { resolveAt, resolveInlineSize, resolveScalePercent, resolveSize } from '../resolve'
+import { INLINE_SIZE_ATTRS } from '../notes'
 
 describe('resolveAt — desktop-base cascade (phone ?? tablet ?? base)', () => {
   it('returns base at every breakpoint when no overrides exist', () => {
@@ -72,5 +73,25 @@ describe('resolveSize', () => {
   it('falls back when nothing is set at the breakpoint', () => {
     expect(resolveSize(undefined, { phone: 'xs' }, 'base', 'md')).toBe('md')
     expect(resolveSize(undefined, { phone: 'xs' }, 'phone', 'md')).toBe('xs')
+  })
+})
+
+describe('resolveInlineSize (selected-text size per device)', () => {
+  it('a desktop-only value applies on every device', () => {
+    for (const bp of ['base', 'tablet', 'phone'] as const) expect(resolveInlineSize('lg', undefined, undefined, bp)).toBe('lg')
+  })
+  it('phone ?? tablet ?? desktop', () => {
+    expect(resolveInlineSize('xl', 'lg', 'sm', 'base')).toBe('xl')
+    expect(resolveInlineSize('xl', 'lg', 'sm', 'tablet')).toBe('lg')
+    expect(resolveInlineSize('xl', 'lg', 'sm', 'phone')).toBe('sm')
+    expect(resolveInlineSize('xl', 'lg', undefined, 'phone')).toBe('lg')
+  })
+  it('an override only: other devices use the block size (undefined)', () => {
+    expect(resolveInlineSize(undefined, undefined, 'md', 'base')).toBeUndefined()
+    expect(resolveInlineSize(undefined, undefined, 'md', 'tablet')).toBeUndefined()
+    expect(resolveInlineSize(undefined, undefined, 'md', 'phone')).toBe('md')
+  })
+  it('names the three attributes', () => {
+    expect(INLINE_SIZE_ATTRS).toEqual({ base: 'data-size', tablet: 'data-size-tablet', phone: 'data-size-phone' })
   })
 })

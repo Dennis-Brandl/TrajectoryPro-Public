@@ -29,7 +29,12 @@ export const kitchenSinkDocument: FormDocument = {
           id: 'ks-r1',
           blocks: [
             { id: 'ks-header', type: 'header', content: 'Kitchen sink' },
-            { id: 'ks-text', type: 'text', content: 'Every block variant once.', size: 'sm' },
+            {
+              id: 'ks-text',
+              type: 'text',
+              content: 'Every block variant once. Check the <a data-note="ks-note">drive coupling</a> first.',
+              size: 'sm',
+            },
           ],
         },
         {
@@ -142,6 +147,34 @@ export const kitchenSinkDocument: FormDocument = {
           blocks: [
             { id: 'ks-button', type: 'button', label: 'Retry scan', outputValue: 'retry', emphasis: 'secondary' },
           ],
+        },
+      ],
+    },
+    {
+      // A note: drawn only in the popup a note link opens, never among the form's sections.
+      // Long enough to scroll inside the popup.
+      id: 'ks-note',
+      role: 'note',
+      title: 'Drive coupling',
+      rows: [
+        { id: 'ks-n1', blocks: [{ id: 'ks-note-header', type: 'header', content: 'Before you start' }] },
+        {
+          id: 'ks-n2',
+          blocks: [
+            {
+              id: 'ks-note-text',
+              type: 'text',
+              content:
+                'Lock out the drive. Check the guard bolts, then the coupling inserts for cracks. ' +
+                'Replace any insert that is cracked, hard or missing. Turn the shaft by hand: it should ' +
+                'turn freely with no knocking. Refit the guard and torque its bolts before you remove the lock.',
+            },
+          ],
+        },
+        { id: 'ks-n3', blocks: [{ id: 'ks-note-divider', type: 'divider', weight: 'hairline' }] },
+        {
+          id: 'ks-n4',
+          blocks: [{ id: 'ks-note-image', type: 'image', src: 'pump.jpg', objectFit: 'cover', layout: { aspectRatio: '4/3' } }],
         },
       ],
     },

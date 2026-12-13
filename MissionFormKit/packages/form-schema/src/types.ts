@@ -269,9 +269,13 @@ export interface RowsAt {
   phone?: LayoutRow[]
 }
 
+export type SectionRole = 'content' | 'footer' | 'note'
+
 export interface Section {
   id: string
-  role: 'content' | 'footer'
+  role: SectionRole
+  /** A note's name (1-80 characters); required on role 'note', forbidden on every other role. */
+  title?: string
   /** The desktop arrangement, and the one home of every block in the section. */
   rows: Row[]
   rowsAt?: RowsAt

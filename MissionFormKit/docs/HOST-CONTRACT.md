@@ -229,3 +229,43 @@ Decide that from **one** width and tell the bar with `compact`:
 The bar paints `--form-color-surface` itself, so a host may keep it stuck to the bottom of a long
 form without the form showing through. If the form also has a footer section on such a step, don't
 make the footer sticky as well: let it flow above the row.
+
+## 10. Notes and links — the host does nothing, and may set one colour
+
+A text or header block can hold **web links** and **note links**; a document can hold **note**
+sections. The renderer draws all of it. A host adds no code:
+
+- **Notes.** A note link opens a modal popup the renderer owns (a `<dialog>`: a centred panel, or a
+  bottom sheet when the viewport is under 600 px wide). It closes on its close button, Escape, the
+  Back gesture and a click outside; focus returns to the link. **No event is raised** when a note
+  opens or closes, so the host is never told, and a note holds no input, button or timer, so the
+  gate, the values and the button row are untouched. A host MUST NOT treat the Back that closes a
+  note as a request to go back a step; the renderer's dialog takes it first. Do not draw note
+  sections yourself: the renderer skips them in the form and draws them only in the popup.
+- **Web links.** Every web link (`http`, `https`, `mailto`; anything else is shown as plain text)
+  opens in a **new tab**: the renderer sets `target="_blank"` and `rel="noopener noreferrer"` itself
+  and ignores any `target` stored in the document. A host does not intercept link clicks, and must
+  not let a link replace the task screen.
+- **Link colour (optional).** Links use `--form-color-link`; when the host does not set it they use
+  `--form-color-accent`. A host that wants links readable under any branding sets
+  `--form-color-link` to the colour derived in MISSION_FORMKIT_SPEC §T.6 (the accent if it reaches
+  4.5:1 against `--form-color-surface`, otherwise the accent mixed toward the text colour until it
+  does). Mission Pilot maps its `--pilot-link` to it. Nothing needs to be stored.
+- **Authored colours** on text inside a note go through the same `surfaceColor` guard as the form
+  (§7); no extra prop is needed.
+- **`knownNoteIds` (optional, editors only).** A host that draws the form without its note sections
+  (an editor canvas) passes the ids of the document's notes, so links to them still draw as note links;
+  a note opens only when its section is in `document`, so such a link opens nothing.
+- **`tokenLinks` (optional, editors only; default false).** A host that shows forms before
+  parameters are filled (an editor canvas or preview) may set it: a web link whose address
+  contains a `{{token}}` is then drawn as an inert styled link (no `href`, class
+  `tfk-token-link`, not focusable or clickable) instead of plain text. A runtime host substitutes
+  tokens before drawing and MUST NOT set it; without it such a link is plain text.
+- **Removed elements.** `form`, `area` and `map` are removed from authored HTML (their text stays),
+  so hand-written markup cannot navigate the task tab.
+- **Selected-text sizes.** A span in text may carry `data-size` (desktop, and every device when
+  it has no override), `data-size-tablet` (tablet width and below) and `data-size-phone` (phone
+  width), each one of `xs sm md lg xl 2xl 3xl`; phone ?? tablet ?? desktop, then the block's own
+  size (`resolveInlineSize`). The device is read from the renderer's `tfk` container width (under
+  1024 px tablet, under 600 px phone), the same as the block size, so a host does nothing; a note
+  popup measures as its own width. A value outside the seven steps is dropped and the others kept.

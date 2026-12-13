@@ -18,6 +18,8 @@ import { toast } from 'sonner';
 import { usePrincipalStore } from '@/stores/principalStore';
 import * as systemSettingsApi from '@/lib/api/system-settings';
 import * as brandApi from '@/lib/api/brand-assets';
+import { contrast } from 'mission-control-db/src/lib/color';
+import { effectiveColors, resolveTheme } from 'mission-control-db/src/dao/pilot-theme';
 import { PilotBrandingEditor } from './PilotBrandingEditor';
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -105,6 +107,18 @@ describe('PilotBrandingEditor (spec 2026-10-09 §9)', () => {
     expect(claim('Light')).toHaveStyle({ backgroundColor: '#1d4ed8' });
     expect(save()).toBeDisabled();
     change('Light Brand', '#7c3aed');
+    expect(save()).toBeEnabled();
+  });
+
+  it('a faint accent (3.2:1 on the panel) does not block Save: the link colour is adjusted automatically', async () => {
+    const accent = '#6c8fd8';
+    const raised = effectiveColors(resolveTheme([]), 'light').surfaceRaised;
+    const ratio = contrast(accent, raised);
+    expect(ratio).toBeGreaterThanOrEqual(3);
+    expect(ratio).toBeLessThan(4.5);
+    await renderLoaded();
+    change('Light Accent', accent);
+    expect(screen.queryByRole('alert')).toBeNull();
     expect(save()).toBeEnabled();
   });
 

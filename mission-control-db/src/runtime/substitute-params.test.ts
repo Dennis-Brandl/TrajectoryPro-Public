@@ -175,3 +175,20 @@ describe('FormKit spec rulings 2026-11-14', () => {
     ]);
   });
 });
+
+describe('substituteFormDocumentParams — notes and links', () => {
+  it('replaces a token in a text block inside a note section', () => {
+    const input = {
+      version: 2,
+      sections: [{ id: 'n1', role: 'note', title: 'Help', rows: [{ id: 'r1', blocks: [{ id: 'b1', type: 'text', content: 'Part {{PartNo}}' }] }] }],
+    };
+    const out = substituteFormDocumentParams(input, { PartNo: 'P-7' }) as typeof input;
+    expect(out.sections[0].rows[0].blocks[0].content).toBe('Part P-7');
+  });
+
+  it('replaces and HTML-escapes a token inside an href', () => {
+    const input = doc([{ id: 'b1', type: 'text', content: '<a href="https://sop.example/{{DocId}}">SOP</a>' }]);
+    const out = substituteFormDocumentParams(input, { DocId: 'a&b"c' }) as typeof input;
+    expect(out.sections[0].rows[0].blocks[0].content).toBe('<a href="https://sop.example/a&amp;b&quot;c">SOP</a>');
+  });
+});

@@ -33,6 +33,7 @@ import { useFlowStore } from '@/stores/flowStore'
 import { useFormDocumentStore } from '@/stores/formDocumentStore'
 import { seedDocument, pruneEmptyFooters } from '@/lib/form-document/document-ops'
 import { normalizeForSave, projectForScreen } from '@/lib/form-document/screen-rows'
+import { scopeDocument } from '@/lib/form-document/note-scope'
 import type { StepNodeData } from '@/types/nodes'
 import { FormDocumentCanvas } from './FormDocumentCanvas'
 import { FormPalette, PALETTE_ITEMS } from './FormPalette'
@@ -48,6 +49,7 @@ import { deriveActionDraft, applyActionLabels } from '@/lib/form-document/action
 import { useCanEditActiveSpec } from '@/hooks/useCanEditActiveSpec'
 import { convertStepInStore } from '@/lib/form-document/convert-on-open'
 import { ARRANGE_HELP_HREF } from './ArrangeTips'
+import { NotesPanel } from './NotesPanel'
 
 export default function FormDocumentDesignerModal() {
   const openNodeId = useFormDocumentStore((s) => s.openNodeId)
@@ -76,12 +78,13 @@ export default function FormDocumentDesignerModal() {
   const onDragCancel = () => setActiveId(null)
   const onDragEnd = (e: DragEndEvent) => {
     setActiveId(null)
-    const { document: doc, activeBreakpoint } = useFormDocumentStore.getState()
-    // Drop targets are rows of the tab being edited (Tablet and Phone can have their own).
+    const { document: doc, activeBreakpoint, activeNoteId } = useFormDocumentStore.getState()
+    // Drop targets are rows of the tab being edited (Tablet and Phone can have their own), in the
+    // scope being edited (the form, or one note).
     const action = dropResolver(
       String(e.active.id),
       e.over ? String(e.over.id) : null,
-      projectForScreen(doc, activeBreakpoint),
+      projectForScreen(scopeDocument(doc, activeNoteId), activeBreakpoint),
     )
     if (!action) return
     const store = useFormDocumentStore.getState()
@@ -180,6 +183,14 @@ export default function FormDocumentDesignerModal() {
           onKeyDown={handleKeyDown}
           onEscapeKeyDown={(e) => {
             e.preventDefault()
+            // Escape on an open note popup (Preview) closes the note only, never the designer.
+            // Radix sees the key first (document, capture phase) and its preventDefault can stop
+            // the native <dialog> cancel, so the note is closed here through its own cancel path.
+            const note = document.querySelector<HTMLDialogElement>('dialog.tfk-note[open]')
+            if (note) {
+              note.dispatchEvent(new Event('cancel', { cancelable: true }))
+              return
+            }
             handleCancel()
           }}
           className="bg-background fixed inset-0 z-[100] overflow-hidden"
@@ -305,9 +316,9 @@ export default function FormDocumentDesignerModal() {
               onDragEnd={onDragEnd}
               onDragCancel={onDragCancel}
             >
-              {/* Left: palette */}
+              {/* Left: palette, with the form's notes under it */}
               <div style={{ overflow: 'hidden' }}>
-                <FormPalette />
+                <FormPalette footer={<NotesPanel />} />
               </div>
               {/* Center: the v2 canvas */}
               <div style={{ overflow: 'hidden' }}>

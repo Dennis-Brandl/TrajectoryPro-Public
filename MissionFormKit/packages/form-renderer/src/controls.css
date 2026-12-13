@@ -152,3 +152,50 @@
   .tfk-size-phone-2xl { font-size: var(--form-type-size-2xl); }
   .tfk-size-phone-3xl { font-size: var(--form-type-size-3xl); }
 }
+/* Inline sizes, links and note links inside text and header blocks. */
+.tfk-text [data-size="xs"], .tfk-heading [data-size="xs"] { font-size: var(--form-type-size-xs); }
+.tfk-text [data-size="sm"], .tfk-heading [data-size="sm"] { font-size: var(--form-type-size-sm); }
+.tfk-text [data-size="md"], .tfk-heading [data-size="md"] { font-size: var(--form-type-size-md); }
+.tfk-text [data-size="lg"], .tfk-heading [data-size="lg"] { font-size: var(--form-type-size-lg); }
+.tfk-text [data-size="xl"], .tfk-heading [data-size="xl"] { font-size: var(--form-type-size-xl); }
+.tfk-text [data-size="2xl"], .tfk-heading [data-size="2xl"] { font-size: var(--form-type-size-2xl); }
+.tfk-text [data-size="3xl"], .tfk-heading [data-size="3xl"] { font-size: var(--form-type-size-3xl); }
+/* Per-device inline sizes: data-size-tablet at tablet width and below, data-size-phone at phone
+   width (phone ?? tablet ?? data-size, like sizeAt). Same specificity as the data-size rules and
+   declared after them, phone after tablet, so the device value wins on the same span. */
+@container tfk (max-width: 1023px) {
+  .tfk-text [data-size-tablet="xs"], .tfk-heading [data-size-tablet="xs"] { font-size: var(--form-type-size-xs); }
+  .tfk-text [data-size-tablet="sm"], .tfk-heading [data-size-tablet="sm"] { font-size: var(--form-type-size-sm); }
+  .tfk-text [data-size-tablet="md"], .tfk-heading [data-size-tablet="md"] { font-size: var(--form-type-size-md); }
+  .tfk-text [data-size-tablet="lg"], .tfk-heading [data-size-tablet="lg"] { font-size: var(--form-type-size-lg); }
+  .tfk-text [data-size-tablet="xl"], .tfk-heading [data-size-tablet="xl"] { font-size: var(--form-type-size-xl); }
+  .tfk-text [data-size-tablet="2xl"], .tfk-heading [data-size-tablet="2xl"] { font-size: var(--form-type-size-2xl); }
+  .tfk-text [data-size-tablet="3xl"], .tfk-heading [data-size-tablet="3xl"] { font-size: var(--form-type-size-3xl); }
+}
+@container tfk (max-width: 599px) {
+  .tfk-text [data-size-phone="xs"], .tfk-heading [data-size-phone="xs"] { font-size: var(--form-type-size-xs); }
+  .tfk-text [data-size-phone="sm"], .tfk-heading [data-size-phone="sm"] { font-size: var(--form-type-size-sm); }
+  .tfk-text [data-size-phone="md"], .tfk-heading [data-size-phone="md"] { font-size: var(--form-type-size-md); }
+  .tfk-text [data-size-phone="lg"], .tfk-heading [data-size-phone="lg"] { font-size: var(--form-type-size-lg); }
+  .tfk-text [data-size-phone="xl"], .tfk-heading [data-size-phone="xl"] { font-size: var(--form-type-size-xl); }
+  .tfk-text [data-size-phone="2xl"], .tfk-heading [data-size-phone="2xl"] { font-size: var(--form-type-size-2xl); }
+  .tfk-text [data-size-phone="3xl"], .tfk-heading [data-size-phone="3xl"] { font-size: var(--form-type-size-3xl); }
+}
+.tfk-text a, .tfk-heading a {
+  color: var(--form-color-link, var(--form-color-accent));
+  text-decoration: underline; text-underline-offset: 0.15em;
+}
+.tfk-text a.tfk-note-link, .tfk-heading a.tfk-note-link { text-decoration-style: dotted; cursor: pointer; }
+/* An authored colour wins over the link colour, whichever way the marks nest; the underline stays. */
+.tfk-text a [style*="color"], .tfk-heading a [style*="color"] { text-decoration: inherit; }
+.tfk-text [style*="color"] > a { color: inherit; }
+.tfk-heading [style*="color"] > a { color: inherit; }
+.tfk-text a:focus-visible, .tfk-heading a:focus-visible { outline: 2px solid var(--form-color-accent); outline-offset: 1px; }
+/* Editors only (tokenLinks): a link whose address is still a {{token}}. Drawn as a link, not clickable. */
+.tfk-text a.tfk-token-link, .tfk-heading a.tfk-token-link { cursor: default; pointer-events: none; }
+/* Lists in text and header blocks. A CSS reset (the host's, e.g. Tailwind preflight, or the
+   .tfk-viewport * reset in layout.css) removes markers and indent; these bring them back. */
+.tfk-text ul, .tfk-heading ul { list-style: disc; padding-inline-start: 1.5em; margin: 0; }
+.tfk-text ol, .tfk-heading ol { list-style: decimal; padding-inline-start: 1.5em; margin: 0; }
+.tfk-text ul ul, .tfk-heading ul ul { list-style: circle; }
+.tfk-text li > p, .tfk-heading li > p { margin: 0; }

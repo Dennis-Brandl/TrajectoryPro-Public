@@ -93,6 +93,46 @@ describe('PreviewCanvas', () => {
     expect(text.indexOf('Second')).toBeLessThan(text.indexOf('Hello preview'))
   })
 
+  describe('notes', () => {
+    const noteDoc = (): FormDocument => ({
+      version: 2,
+      sections: [
+        {
+          id: 's1',
+          role: 'content',
+          rows: [
+            { id: 'r1', blocks: [{ id: 'b1', type: 'text', content: 'Check the <a data-note="n1">coupling</a>.' }] },
+          ],
+        },
+        {
+          id: 'n1',
+          role: 'note',
+          title: 'Drive coupling',
+          rows: [{ id: 'nr1', blocks: [{ id: 'x', type: 'text', content: 'Guard bolts first.' }] }],
+        },
+      ],
+    })
+
+    it('in the form scope the renderer gets the notes, so a note link opens its popup', () => {
+      useFormDocumentStore.getState().openForNode('n1', noteDoc())
+      const { container } = render(<PreviewCanvas />)
+      expect(screen.queryByText('Guard bolts first.')).toBeNull()
+      fireEvent.click(container.querySelector('a.tfk-note-link') as HTMLElement)
+      expect(screen.getByRole('dialog', { name: 'Drive coupling' })).toBeTruthy()
+      expect(screen.getByText('Guard bolts first.')).toBeTruthy()
+    })
+
+    it('in a note scope the note is drawn as the page, without the form or its buttons', () => {
+      useFormDocumentStore.getState().openForNode('n1', noteDoc())
+      useFormDocumentStore.getState().setActiveNote('n1')
+      render(<PreviewCanvas />)
+      expect(screen.getByText('Guard bolts first.')).toBeTruthy()
+      expect(screen.queryByText(/Check the/)).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull()
+      expect(screen.getByText('Note: Drive coupling')).toBeTruthy()
+    })
+  })
+
   it('renders an oid-backed image via the resolver', () => {
     useFormDocumentStore.getState().openForNode('n1', imageDoc())
     const { container } = render(<PreviewCanvas />)

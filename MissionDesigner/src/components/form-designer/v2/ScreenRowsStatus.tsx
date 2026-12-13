@@ -14,6 +14,7 @@
 import { Rows3 } from 'lucide-react'
 import { useFormDocumentStore } from '@/stores/formDocumentStore'
 import { screenRowsSource } from '@/lib/form-document/screen-rows'
+import { scopeDocument } from '@/lib/form-document/note-scope'
 import { SCREEN_NAME } from './BreakpointTabs'
 
 /**
@@ -22,9 +23,12 @@ import { SCREEN_NAME } from './BreakpointTabs'
  */
 export function ScreenRowsStatus() {
   const bp = useFormDocumentStore((s) => s.activeBreakpoint)
-  const document = useFormDocumentStore((s) => s.document)
+  const fullDocument = useFormDocumentStore((s) => s.document)
+  const activeNoteId = useFormDocumentStore((s) => s.activeNoteId)
   const resetScreenRows = useFormDocumentStore((s) => s.resetScreenRows)
   if (bp === 'base') return null
+  // The scope being edited (the form without its notes, or one note): what the canvas shows.
+  const document = scopeDocument(fullDocument, activeNoteId)
   const source = screenRowsSource(document, bp)
   const own = source === bp
   // Phone goes back to Tablet's rows when Tablet has its own, else to Desktop's.

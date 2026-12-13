@@ -1142,6 +1142,10 @@ A change here reaches the engine within a few seconds.
 
 **Allowed action servers** takes one origin per line, written as scheme, host and port with no path. In the Docker fleet, the engine reaches the Mission Autopilot server at `http://mission-autopilot-server:3002`. The Mission Autopilot console shows the address to use in its top bar, as _Mission Commander address_.
 
+### Pilot Branding
+
+The branding preview shows a sample link and a sample note. A link in step text uses the Accent colour. An Accent that passes its own 3:1 check but is too faint for text (below 4.5:1 on the Panel background) is adjusted for links automatically: links take the Accent mixed toward the Text colour until they read, and the Accent itself is unchanged. A note, the small panel that opens when an operator selects a note link, uses the Panel background, Border and corner radius of the theme.
+
 ---
 
 ## 20. File Format Reference

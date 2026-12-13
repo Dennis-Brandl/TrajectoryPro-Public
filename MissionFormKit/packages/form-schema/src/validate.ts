@@ -13,6 +13,7 @@
 // limitations under the License.
 import { Ajv } from 'ajv'
 import addFormats from 'ajv-formats'
+import { NOTE_BLOCK_TYPES } from './notes'
 import formDocumentJsonSchema from './schema/form-document.json'
 
 const ajv = new Ajv({ allErrors: true })
@@ -37,11 +38,21 @@ export function validateFormDocument(doc: unknown): ValidationResult {
   // Structural rule ajv cannot express: every id in the document is unique.
   if (ok) {
     const seen = new Set<string>()
-    const d = doc as { sections: Array<{ id: string; rows: Array<{ id: string; blocks: Array<{ id: string }> }> }> }
+    const d = doc as { sections: Array<{ id: string; role: string; title?: string; rows: Array<{ id: string; blocks: Array<{ id: string; type: string }> }> }> }
     for (const section of d.sections) {
       for (const id of [section.id, ...section.rows.flatMap((r) => [r.id, ...r.blocks.map((b) => b.id)])]) {
         if (seen.has(id)) errors.push(`duplicate id: ${id}`)
         seen.add(id)
+      }
+    }
+    // Structural rule ajv cannot express readably: a note holds only read-only content.
+    const allowed: readonly string[] = NOTE_BLOCK_TYPES
+    for (const section of d.sections) {
+      if (section.role !== 'note') continue
+      for (const block of section.rows.flatMap((r) => r.blocks)) {
+        if (!allowed.includes(block.type)) {
+          errors.push(`note "${section.title ?? section.id}": block type ${block.type} is not allowed in a note`)
+        }
       }
     }
   }

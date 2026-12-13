@@ -11,27 +11,29 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
-import { useMemo, useRef, useState, type MouseEvent } from 'react'
+import { useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import { FormDocumentView, StepButtonBar } from '@mission/form-renderer'
 import '@mission/form-tokens/css/light'
 import '@mission/form-renderer/layout.css'
 import '@mission/form-renderer/controls.css'
 import './form-designer-edit.css'
-import { JOB_DEFAULT_LABEL } from '@mission/form-schema'
+import { JOB_DEFAULT_LABEL, noteSections } from '@mission/form-schema'
 import type { ButtonJobs } from '@mission/form-renderer'
 import { useFormDocumentStore } from '@/stores/formDocumentStore'
 import { useFlowStore } from '@/stores/flowStore'
 import { findBlock } from '@/lib/form-document/document-ops'
 import { barStyleFromDraft } from '@/lib/form-document/action-labels'
+import { FORM_LINK_COLOR } from '@/lib/form-document/link-color'
 import type { StepNodeData } from '@/types/nodes'
 import { useImageResolver } from './useImageResolver'
-import { BreakpointTabs, BREAKPOINT_FRAME_WIDTH } from './BreakpointTabs'
+import { BreakpointTabs, frameWidth } from './BreakpointTabs'
 import { SelectionOverlay, innermostBlockIdAt } from './SelectionOverlay'
 import { StructuralDragLayer } from './dnd/StructuralDragLayer'
 import { BlockContextMenu } from './BlockContextMenu'
 import { ArrangeTips } from './ArrangeTips'
 import { ScreenRowsStatus } from './ScreenRowsStatus'
 import { useScreenDocument } from './useScreenDocument'
+import { ActiveNoteBanner } from './NotesPanel'
 
 export function FormDocumentCanvas() {
   // The rows of the tab being edited (Tablet and Phone can have their own).
@@ -56,7 +58,17 @@ export function FormDocumentCanvas() {
   const openNodeId = useFormDocumentStore((s) => s.openNodeId)
   const node = useFlowStore((s) => s.nodes.find((n) => n.id === openNodeId))
   const nodeData = node?.data as StepNodeData | undefined
-  const fixedBar = nodeData?.buttonBar
+  // A note has no buttons: the strip is the form's alone.
+  const inNote = useFormDocumentStore((s) => s.activeNoteId !== null)
+  // The canvas draws the form without its note sections, so the renderer would not know the
+  // notes and would draw every note link as plain text. In form scope, name all the document's
+  // notes; in a note, none (a note link inside a note is not allowed).
+  const fullDocument = useFormDocumentStore((s) => s.document)
+  const knownNoteIds = useMemo(
+    () => (inNote ? undefined : new Set(noteSections(fullDocument).map((s) => s.id))),
+    [inNote, fullDocument],
+  )
+  const fixedBar = inNote ? undefined : nodeData?.buttonBar
   const images = useImageResolver()
   const viewportRef = useRef<HTMLDivElement>(null)
   const isEmpty = document.sections.every((sec) => sec.rows.every((r) => r.blocks.length === 0))
@@ -85,6 +97,7 @@ export function FormDocumentCanvas() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
+      <ActiveNoteBanner />
       <BreakpointTabs />
       <ScreenRowsStatus />
       <ArrangeTips />
@@ -94,15 +107,19 @@ export function FormDocumentCanvas() {
       <div className="bg-[#cbd5e1] dark:bg-muted" style={{ flex: 1, overflow: 'auto', display: 'flex', padding: 32 }}>
         <div
           data-testid="bp-frame"
-          style={{
-            width: BREAKPOINT_FRAME_WIDTH[breakpoint],
-            flexShrink: 0,
-            margin: '0 auto',
-            alignSelf: 'flex-start',
-            position: 'relative',
-            background: '#fff',
-            boxShadow: '0 1px 4px rgba(0,0,0,0.12)',
-          }}
+          style={
+            {
+              width: frameWidth(breakpoint, inNote),
+              flexShrink: 0,
+              margin: '0 auto',
+              alignSelf: 'flex-start',
+              position: 'relative',
+              background: '#fff',
+              boxShadow: '0 1px 4px rgba(0,0,0,0.12)',
+              // Links readable on the form surface (spec §T.6), not the raw accent.
+              '--form-color-link': FORM_LINK_COLOR,
+            } as CSSProperties
+          }
         >
           {/* Non-interactive overlay + click-to-select + right-click context menu. Blocks are `inert`; the overlay owns selection. */}
           <div
@@ -112,10 +129,19 @@ export function FormDocumentCanvas() {
             onDoubleClick={onDoubleClick}
             style={{ position: 'relative' }}
           >
-            <FormDocumentView document={document} mode="edit" images={images} buttonJobs={buttonJobs} />
+            <FormDocumentView
+              document={document}
+              mode="edit"
+              images={images}
+              buttonJobs={buttonJobs}
+              knownNoteIds={knownNoteIds}
+              tokenLinks
+            />
             {isEmpty && (
               <p style={{ padding: 32, textAlign: 'center', fontSize: 13, color: '#64748b' }}>
-                This form is empty. Click an element in the palette on the left to add it, or drag it here.
+                {inNote
+                  ? 'This note is empty. Add text or a picture from the palette.'
+                  : 'This form is empty. Click an element in the palette on the left to add it, or drag it here.'}
               </p>
             )}
             <SelectionOverlay viewportRef={viewportRef} />

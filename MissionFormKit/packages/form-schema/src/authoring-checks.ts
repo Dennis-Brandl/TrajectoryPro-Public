@@ -13,6 +13,7 @@
 // limitations under the License.
 import { JOB_OUTPUT_VALUE } from './buttons'
 import { BREAKPOINT_KEYS, resolveAt, type BreakpointKey } from './resolve'
+import { noteLinkCounts } from './notes'
 import type { Block, FormDocument, OptionEntry, StepKind } from './types'
 
 /**
@@ -100,6 +101,23 @@ export function checkJoblessButtons(doc: FormDocument, stepKind: StepKind): Auth
     if (block.outputValue === JOB_OUTPUT_VALUE.yes || block.outputValue === JOB_OUTPUT_VALUE.no) continue
     const shown = block.label.trim() !== '' ? block.label : block.outputValue
     problems.push({ blockId: block.id, message: `Button "${shown}" needs a job — pick Yes or No.` })
+  }
+  return problems
+}
+
+/** Notes nothing links to, and notes with nothing in them. `blockId` carries the note section's id. */
+export function findNoteProblems(doc: FormDocument): AuthoringProblem[] {
+  const problems: AuthoringProblem[] = []
+  const counts = noteLinkCounts(doc)
+  for (const section of doc.sections) {
+    if (section.role !== 'note') continue
+    const name = section.title ?? section.id
+    if ((counts.get(section.id) ?? 0) === 0) {
+      problems.push({ blockId: section.id, message: `Note "${name}" is not linked from any text.` })
+    }
+    if (section.rows.every((r) => r.blocks.length === 0)) {
+      problems.push({ blockId: section.id, message: `Note "${name}" is empty.` })
+    }
   }
   return problems
 }

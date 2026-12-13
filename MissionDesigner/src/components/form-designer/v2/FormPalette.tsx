@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 import { useState } from 'react'
-import type { ComponentType } from 'react'
+import type { ComponentType, ReactNode } from 'react'
 import {
   Type,
   Heading,
@@ -31,7 +31,7 @@ import {
 import type { LucideProps } from 'lucide-react'
 import { useDraggable } from '@dnd-kit/core'
 import { cn } from '@mission/ui'
-import { findESignatureBlock } from '@mission/form-schema'
+import { NOTE_BLOCK_TYPES, findESignatureBlock } from '@mission/form-schema'
 import type { PaletteBlockType } from '@/lib/form-document/create-block'
 import { useFormDocumentStore } from '@/stores/formDocumentStore'
 import { paletteDragId } from './dnd/dragTypes'
@@ -59,17 +59,24 @@ export const PALETTE_ITEMS: PaletteItem[] = [
   { type: 'esignature', icon: Signature, label: 'E-signature' },
 ]
 
-/** Left palette column. Click-to-insert + drag-to-insert. Collapsed/width state is local ephemeral UI. */
-export function FormPalette() {
+/** What a note can hold: text, header, image and divider. */
+const NOTE_PALETTE_ITEMS = PALETTE_ITEMS.filter((item) => (NOTE_BLOCK_TYPES as readonly string[]).includes(item.type))
+
+/** Left palette column. Click-to-insert + drag-to-insert. Collapsed/width state is local ephemeral UI.
+ *  While a note is on the canvas it offers only what a note can hold. `footer` (the Notes panel)
+ *  sits below the elements and is hidden while the palette is collapsed. */
+export function FormPalette({ footer }: { footer?: ReactNode } = {}) {
   const [collapsed, setCollapsed] = useState(false)
   const [width, setWidth] = useState(224)
   const insertBlock = useFormDocumentStore((s) => s.insertBlock)
   const document = useFormDocumentStore((s) => s.document)
+  const inNote = useFormDocumentStore((s) => s.activeNoteId !== null)
   const hasSignature = findESignatureBlock(document) !== null
+  const items = inNote ? NOTE_PALETTE_ITEMS : PALETTE_ITEMS
   return (
     <div
       className={cn(
-        'relative border-r border-border bg-background flex flex-col shrink-0 overflow-x-hidden select-none',
+        'relative h-full border-r border-border bg-background flex flex-col shrink-0 overflow-x-hidden select-none',
         collapsed && 'w-12',
       )}
       style={collapsed ? undefined : { width }}
@@ -103,7 +110,7 @@ export function FormPalette() {
         </button>
       </div>
       <div className={cn('flex-1 overflow-y-auto overflow-x-hidden', collapsed ? 'py-1' : 'p-1')}>
-        {PALETTE_ITEMS.map((item) => (
+        {items.map((item) => (
           <PaletteButton
             key={item.type}
             item={item}
@@ -113,6 +120,9 @@ export function FormPalette() {
           />
         ))}
       </div>
+      {!collapsed && footer && (
+        <div className="border-t border-border shrink-0 max-h-[45%] flex flex-col">{footer}</div>
+      )}
     </div>
   )
 }

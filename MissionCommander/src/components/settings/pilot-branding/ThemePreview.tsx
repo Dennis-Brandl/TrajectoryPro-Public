@@ -65,6 +65,18 @@ export function ThemePreview({ theme, mode }: { theme: ResolvedTheme; mode: Them
           <span style={button(c.surfaceRaised, c.text, c.borderStrong)}>Release</span>
           <span style={{ ...button(c.surfaceRaised, c.text, c.borderStrong), outline: `2px solid ${c.focus}`, outlineOffset: '2px' }}>Focused</span>
         </div>
+        <div style={{ background: c.surfaceRaised, border: `1px solid ${c.border}`, borderRadius: radius, padding: pad(0.5) }}>
+          <div>
+            Inspect the <span style={{ color: c.link, textDecoration: 'underline' }}>drive coupling</span> before start.
+          </div>
+          <div style={{ marginTop: pad(0.375), background: c.surfaceRaised, border: `1px solid ${c.border}`, borderRadius: radius, padding: pad(0.375), fontSize: '0.875rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700 }}>
+              <span>Drive coupling</span>
+              <span aria-hidden="true">✕</span>
+            </div>
+            <div>Check the guard bolts.</div>
+          </div>
+        </div>
         <span style={{ width: 'fit-content', background: c.surfaceRaised, border: `2px solid ${c.borderStrong}`, borderRadius: radius, padding: `${pad(0.375)} ${pad(0.75)}` }}>
           Fill Details
         </span>

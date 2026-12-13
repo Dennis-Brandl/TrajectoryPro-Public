@@ -47,7 +47,7 @@
     --pilot-accent-fg: #ffffff;                                                                   /* A: 6.70:1 */
     --pilot-accent-hover: color-mix(in oklab, var(--pilot-accent) 85%, black);                    /* D */
     --pilot-accent-subtle: color-mix(in oklab, var(--pilot-accent) 12%, var(--pilot-surface-raised)); /* D */
-    --pilot-link: var(--pilot-accent);                                                            /* D */
+    --pilot-link: #1d4ed8;                                                                        /* D: 4.5:1 on raised; engine overrides when the accent changes */
     --pilot-focus: #2563eb;                                                                       /* A */
     --pilot-focus-ring: 0 0 0 2px var(--pilot-surface-raised), 0 0 0 4px var(--pilot-focus);      /* D */
     /* Top bar and context bar */
@@ -162,6 +162,7 @@
     --pilot-brand: #60a5fa;
     --pilot-accent-fg: #0b1220;
     --pilot-accent-hover: color-mix(in oklab, var(--pilot-accent) 85%, white);
+    --pilot-link: #60a5fa;
     --pilot-focus: #93c5fd;
     --pilot-header-bg: #070c16;
     --pilot-header-fg: #e5e9f0;
@@ -201,6 +202,7 @@
   --form-color-border: var(--pilot-border-strong);
   --form-color-accent: var(--pilot-accent);
   --form-color-accent-text: var(--pilot-accent-fg);
+  --form-color-link: var(--pilot-link);
   --form-color-danger: var(--pilot-alarm);
   --form-type-font-family: var(--pilot-font-family);
   --form-type-size-xs: var(--pilot-text-xs);

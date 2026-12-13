@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, act } from '@testing-library/react'
 import { ActionsPanel } from '../ActionsPanel'
 import { useFormDocumentStore } from '@/stores/formDocumentStore'
 import { useFlowStore } from '@/stores/flowStore'
@@ -44,6 +44,19 @@ function open(nodeType: string, document: FormDocument) {
 
 beforeEach(() => {
   useFlowStore.setState({ nodes: [] })
+})
+
+describe('ActionsPanel in note scope', () => {
+  it('is hidden while a note is on the canvas', () => {
+    open('userInteractionStep', doc('continue'))
+    const id = useFormDocumentStore.getState().addNote('Guard')
+    const draft = { kind: 'continue', label: 'Continue' } as const
+    const { container, rerender } = render(<ActionsPanel draft={draft} onChange={() => {}} />)
+    expect(container.textContent).not.toBe('')
+    act(() => useFormDocumentStore.getState().setActiveNote(id))
+    rerender(<ActionsPanel draft={draft} onChange={() => {}} />)
+    expect(container.textContent).toBe('')
+  })
 })
 
 describe('ActionsPanel never-stuck report', () => {

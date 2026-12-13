@@ -34,6 +34,18 @@ describe('withStepButtons (user ruling 2026-11-10: the form owns the one button)
     ])
   })
 
+  it('a note section is kept unchanged when the footer is added', () => {
+    const note = { id: 'n', role: 'note' as const, title: 'Why', rows: [{ id: 'nr', blocks: [{ id: 'nt', type: 'text' as const, content: 'because' }] }] }
+    const doc: FormDocument = {
+      version: 2,
+      sections: [{ id: 'c', role: 'content', rows: [{ id: 'r1', blocks: [field] }] }, note],
+    }
+    const out = withStepButtons(doc, 'continue')
+    expect(out.sections.map((s) => s.role)).toEqual(['content', 'note', 'footer'])
+    expect(out.sections[1]).toBe(note)
+    expect(buttons(out)).toHaveLength(1)
+  })
+
   it('a form with no button gets the Continue on a new bottom row, after its own bottom rows', () => {
     const doc: FormDocument = {
       version: 2,

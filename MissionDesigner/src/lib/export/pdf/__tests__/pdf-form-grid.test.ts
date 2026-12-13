@@ -13,7 +13,8 @@
 // limitations under the License.
 import { describe, expect, it } from 'vitest'
 import type { FormDocument } from '@mission/form-schema'
-import { renderFormDocumentGrid } from '../pdf-step-pages'
+import { jsPDF } from 'jspdf'
+import { linksToText, listsToText, renderFormDocumentGrid, stripHtml } from '../pdf-step-pages'
 
 type Op = { fn: string; args: unknown[] }
 function makeDoc() {
@@ -279,5 +280,225 @@ describe('renderFormDocumentGrid: job buttons and per-device size', () => {
         .filter((o) => o.fn === 'setFontSize')
         .pop()?.args[0],
     ).toBe(8)
+  })
+})
+
+describe('linksToText', () => {
+  it('prints a web link address in brackets after its text', () => {
+    expect(linksToText('<a href="https://sop.example/114">SOP-114</a>')).toBe('SOP-114 [https://sop.example/114]')
+  })
+  it('prints the address once when the text is the address', () => {
+    expect(linksToText('<a href="https://a.example">https://a.example</a>')).toBe('https://a.example')
+  })
+  it('leaves a note link as its text', () => {
+    expect(stripHtml(linksToText('See <a data-note="n1">the coupling</a> now'))).toBe('See the coupling now')
+  })
+  it('prints an &amp; in the address as &', () => {
+    expect(stripHtml(linksToText('<a href="https://a.example/?x=1&amp;y=2">Go</a>'))).toBe(
+      'Go [https://a.example/?x=1&y=2]',
+    )
+  })
+  it('keeps surrounding text and inline markup flattened', () => {
+    expect(stripHtml(linksToText('Read <span data-size="lg"><a href="mailto:a@b.c">mail</a></span> first'))).toBe(
+      'Read mail [mailto:a@b.c] first',
+    )
+  })
+  it('per-device inline sizes print as plain text at the block size, like data-size', () => {
+    expect(
+      stripHtml(linksToText('Read <span data-size="lg" data-size-tablet="md" data-size-phone="sm">this</span> first')),
+    ).toBe('Read this first')
+  })
+})
+
+describe('linksToText: attributes', () => {
+  it('finds href after another attribute', () => {
+    expect(stripHtml(linksToText('<a class="x" href="https://u.example">T</a>'))).toBe('T [https://u.example]')
+  })
+  it('does not take data-href for an href', () => {
+    expect(stripHtml(linksToText('<a data-href="https://u.example">T</a>'))).toBe('T')
+  })
+  it('prints a placeholder address as written', () => {
+    expect(stripHtml(linksToText('<a href="{{SopUrl}}">T</a>'))).toBe('T [{{SopUrl}}]')
+  })
+})
+
+describe('listsToText', () => {
+  it('indents nested items and keeps later items', () => {
+    expect(stripHtml(listsToText('<ul><li>a<ul><li>b</li></ul></li><li>c</li></ul>'))).toBe(
+      '\u2022 a\n  \u2022 b\n\u2022 c',
+    )
+  })
+  it('numbers a list nested in a bullet list on its own counter', () => {
+    expect(stripHtml(listsToText('<ul><li>a<ol><li>x</li><li>y</li></ol></li><li>c</li></ul>'))).toBe(
+      '\u2022 a\n  1. x\n  2. y\n\u2022 c',
+    )
+  })
+  it('adds no blank lines for items wrapped in paragraphs', () => {
+    expect(stripHtml(listsToText('<ul><li><p>one</p></li><li><p>two</p><ul><li><p>in</p></li></ul></li></ul>'))).toBe(
+      '\u2022 one\n\u2022 two\n  \u2022 in',
+    )
+  })
+  it('starts each bullet item on its own line', () => {
+    expect(stripHtml(listsToText('<ul><li>one</li><li>two</li></ul>'))).toBe('\u2022 one\n\u2022 two')
+  })
+  it('numbers ordered items', () => {
+    expect(stripHtml(listsToText('<ol><li>one</li><li>two</li></ol>'))).toBe('1. one\n2. two')
+  })
+})
+
+describe('renderFormDocumentGrid: notes', () => {
+  const withNote: FormDocument = {
+    version: 2,
+    sections: [
+      {
+        id: 'content',
+        role: 'content',
+        rows: [{ id: 'r', blocks: [{ id: 'b', type: 'text', content: 'Form words <a data-note="n1">coupling</a>' }] }],
+      },
+      {
+        id: 'n1',
+        role: 'note',
+        title: 'Drive coupling',
+        rows: [{ id: 'nr', blocks: [{ id: 'nb', type: 'text', content: 'Note body words' }] }],
+      },
+    ],
+  }
+  const flat = (ops: Op[]) =>
+    ops
+      .filter((o) => o.fn === 'text')
+      .map((o) => (Array.isArray(o.args[0]) ? (o.args[0] as string[]).join('\n') : (o.args[0] as string)))
+  it('draws the note after the form under its title, not inside the form bands', () => {
+    const { doc, ops } = makeDoc()
+    renderFormDocumentGrid(doc, withNote, undefined, 40)
+    const texts = flat(ops)
+    const formAt = texts.indexOf('Form words coupling')
+    const titleAt = texts.indexOf('Note: Drive coupling')
+    const bodyAt = texts.indexOf('Note body words')
+    expect(formAt).toBeGreaterThanOrEqual(0)
+    expect(titleAt).toBeGreaterThan(formAt)
+    expect(bodyAt).toBeGreaterThan(titleAt)
+    // form frame (2 rects) + note frame (2 rects): the note is not a band of the form
+    expect(ops.filter((o) => o.fn === 'rect')).toHaveLength(4)
+  })
+  it('draws the Note title in bold and returns an advanced y', () => {
+    const { doc, ops } = makeDoc()
+    const y = renderFormDocumentGrid(doc, withNote, undefined, 40)
+    const i = ops.findIndex((o) => o.fn === 'text' && o.args[0] === 'Note: Drive coupling')
+    expect(
+      ops
+        .slice(0, i)
+        .filter((o) => o.fn === 'setFont')
+        .pop()?.args[1],
+    ).toBe('bold')
+    expect(y).toBeGreaterThan(80)
+  })
+  it('prints a note image like a form image', () => {
+    const { doc, ops } = makeDoc()
+    const d: FormDocument = {
+      version: 2,
+      sections: [
+        { id: 'n1', role: 'note', title: 'Pic', rows: [{ id: 'r', blocks: [{ id: 'i', type: 'image', src: 'x' }] }] },
+      ],
+    } as never
+    renderFormDocumentGrid(doc, d, undefined, 40)
+    expect(ops.some((o) => o.fn === 'text' && o.args[0] === 'Image')).toBe(true)
+  })
+})
+
+describe('renderFormDocumentGrid: note title stays with its body', () => {
+  it('moves the title to the new page together with the note body', () => {
+    const { doc, ops } = makeDoc()
+    const d: FormDocument = {
+      version: 2,
+      sections: [
+        {
+          id: 'n1',
+          role: 'note',
+          title: 'Drive coupling',
+          rows: [
+            { id: 'nr', blocks: [{ id: 'nb', type: 'text', content: 'Note body words' }] },
+            { id: 'n2', blocks: [{ id: 'nc', type: 'text', content: 'More' }] },
+            { id: 'n3', blocks: [{ id: 'nd', type: 'text', content: 'Even more' }] },
+          ],
+        },
+      ],
+    } as never
+    // bottom limit is 792 - 36 - 30 = 726; 30 points fit at 690, the note's grid does not
+    renderFormDocumentGrid(doc, d, undefined, 690)
+    const pageAt = ops.findIndex((o) => o.fn === 'addPage')
+    const titleAt = ops.findIndex((o) => o.fn === 'text' && o.args[0] === 'Note: Drive coupling')
+    const bodyAt = ops.findIndex(
+      (o) => o.fn === 'text' && Array.isArray(o.args[0]) && o.args[0][0] === 'Note body words',
+    )
+    expect(pageAt).toBeGreaterThanOrEqual(0)
+    expect(titleAt).toBeGreaterThan(pageAt)
+    expect(bodyAt).toBeGreaterThan(titleAt)
+    expect(ops.filter((o) => o.fn === 'addPage')).toHaveLength(1)
+  })
+})
+
+describe('text block height (D6: measured like it is drawn)', () => {
+  /** A real jsPDF (letter, pt, as pdf-export makes it), recording text and frame rect calls. */
+  function realDoc() {
+    const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'letter' })
+    const texts: Array<{ lines: string[]; y: number; fs: number; factor: number }> = []
+    const rects: number[][] = []
+    const text = doc.text.bind(doc)
+    const rect = doc.rect.bind(doc)
+    Object.assign(doc, {
+      text: (...a: Parameters<typeof doc.text>) => {
+        const opts = (a[3] ?? {}) as { lineHeightFactor?: number }
+        texts.push({
+          lines: ([] as string[]).concat(a[0] as string | string[]),
+          y: a[2],
+          fs: doc.getFontSize(),
+          factor: opts.lineHeightFactor ?? doc.getLineHeightFactor(),
+        })
+        return text(...a)
+      },
+      rect: (...a: Parameters<typeof doc.rect>) => {
+        rects.push([a[0], a[1], a[2], a[3]])
+        return rect(...a)
+      },
+    })
+    return { doc, texts, rects }
+  }
+
+  const listDoc: FormDocument = {
+    version: 2,
+    sections: [
+      {
+        id: 'c',
+        role: 'content',
+        rows: [
+          { id: 'r1', blocks: [{ id: 'a', type: 'text', content: 'Inspect before start.' }] },
+          {
+            id: 'r2',
+            blocks: [
+              {
+                id: 'b',
+                type: 'text',
+                content:
+                  '<ul><li><p>Guard fitted</p></li><li><p>Area clear</p></li><li><p>Key removed</p></li></ul><p></p>',
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  }
+
+  it('a text block holding a 3-item list measures at least 3 lines and stays inside the form box', () => {
+    const { doc, texts, rects } = realDoc()
+    renderFormDocumentGrid(doc, listDoc, undefined, 40)
+    const list = texts.find((t) => t.lines[0] === '• Guard fitted')!
+    expect(list.lines).toEqual(['• Guard fitted', '• Area clear', '• Key removed'])
+    const [, top, , height] = rects[rects.length - 1]!
+    const lineStep = list.fs * list.factor
+    // Three lines of text need at least three line steps of box.
+    expect(height).toBeGreaterThanOrEqual(3 * lineStep)
+    // The last line's baseline plus its descent is inside the frame.
+    const lastBaseline = list.y + (list.lines.length - 1) * lineStep
+    expect(lastBaseline + list.fs * 0.25).toBeLessThanOrEqual(top + height)
   })
 })

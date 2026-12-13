@@ -1062,6 +1062,78 @@ describe('form_document server export (P4.1 Task 7)', () => {
     expect(step.form_document).toEqual(FORM_DOC)
     expect(step.form_layout_config).toBeUndefined()
   })
+
+  it('a note with a picture exports its bytes and re-imports with note, title, picture and link intact', async () => {
+    const NOW = Date.now()
+    const specId = 'spec-note-rt'
+    const noteDoc: FormDocument = {
+      version: 2,
+      sections: [
+        {
+          id: 'content',
+          role: 'content',
+          rows: [{ id: 'r1', blocks: [{ id: 't1', type: 'text', content: 'Read <a data-note="n1">the note</a>' }] }],
+        },
+        {
+          id: 'n1',
+          role: 'note',
+          title: 'Wiring',
+          rows: [
+            {
+              id: 'nr1',
+              blocks: [
+                { id: 'ni1', type: 'image', src: 'wire.png', imageOid: 'oid-wire', layout: { aspectRatio: '16/9' } },
+              ],
+            },
+          ],
+        },
+      ],
+    }
+    const data = JSON.stringify({
+      nodes: [
+        {
+          id: 'S1',
+          type: 'userInteractionStep',
+          position: { x: 0, y: 0 },
+          data: { stepType: 'userInteractionStep', label: 'Fill', formDocument: noteDoc },
+        },
+      ],
+      edges: [],
+    })
+    await rawQuery(
+      `INSERT INTO "specification"
+         (id, "libraryId", name, version, state, data, "rootSpecificationId", "parentSpecificationId", "dataSchemaVersion", "createdAt", "updatedAt")
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+      [specId, f.libSharedId, 'Note RT', '1.0.0', 'Draft', data, specId, null, 4, NOW, NOW],
+    )
+    await rawQuery(
+      'INSERT INTO "image_blob" ("contentHash", data, "mimeType", "byteSize", "createdAt", "refCount") VALUES ($1, $2, $3, $4, $5, 0)',
+      ['h-wire', PNG_BYTES, 'image/png', PNG_BYTES.length, NOW],
+    )
+    await rawQuery(
+      'INSERT INTO "image" (id, "specificationId", filename, "mimeType", "contentHash", "createdAt") VALUES ($1, $2, $3, $4, $5, $6)',
+      ['i-wire', specId, 'wire.png', 'image/png', 'h-wire', NOW],
+    )
+
+    const zip = await exportToZip(specId)
+    const wf = await readWorkflowJson(zip)
+    const step = wf.steps[0] as unknown as { form_document?: FormDocument }
+    expect(step.form_document).toEqual(noteDoc)
+    const z = await JSZip.loadAsync(zip)
+    const imgName = Object.keys(z.files).find((n) => n.startsWith('images/') && n.endsWith('wire.png'))
+    expect(imgName).toBeDefined()
+    const bytes = await z.files[imgName!].async('nodebuffer')
+    expect(bytes.equals(Buffer.from(PNG_BYTES))).toBe(true)
+
+    await createImportTargetLib(f, 'lib-note-rt')
+    const imported = await importFromZip(zip, 'lib-note-rt')
+    expect(imported.imageCount).toBeGreaterThanOrEqual(1)
+    const wfB = await readWorkflowJson(await exportToZip(imported.rootSpecId))
+    const doc = (wfB.steps[0] as unknown as { form_document: FormDocument }).form_document
+    expect(doc).toEqual(noteDoc)
+    const zB = await JSZip.loadAsync(await exportToZip(imported.rootSpecId))
+    expect(Object.keys(zB.files).some((n) => n.startsWith('images/') && n.endsWith('wire.png'))).toBe(true)
+  })
 })
 
 // GATE follow-up item 5 (server round-trip): the builder must hand the shared exporter a

@@ -50,6 +50,7 @@ import { validateWorkflowWithChildren } from '@/lib/export/workflow-validation'
 import { collectSyncPartnerWarningsWithChildren, formatSyncPartnerWarnings } from '@/lib/export/sync-partner-warnings'
 import type { ValidationError } from '@/lib/export/workflow-validation'
 import { collectFixedBarWarningsWithChildren } from '@/lib/export/fixed-bar-checks'
+import { collectNoteWarningsWithChildren, formatNoteWarnings } from '@/lib/export/note-warnings'
 import { collectOperatorCleanupWarnings, formatOperatorCleanupWarnings } from '@/lib/export/operator-cleanup-warnings'
 import { ValidationErrorDialog } from '@/components/export/ValidationErrorDialog'
 
@@ -77,6 +78,12 @@ function toastOperatorCleanupWarnings(warnings: string[]): void {
 function toastSyncPartnerWarnings(warnings: string[]): void {
   if (warnings.length === 0) return
   toast.warning(formatSyncPartnerWarnings(warnings), { duration: 10_000 })
+}
+
+/** Note advisories (spec 2026-12-12): a note nothing links to, an empty note; never blocks export. */
+function toastNoteWarnings(warnings: string[]): void {
+  if (warnings.length === 0) return
+  toast.warning(formatNoteWarnings(warnings), { duration: 10_000 })
 }
 
 /** Fixed button row advisories (spec 2026-11-11): Back with nothing before it, Back over a resource step. */
@@ -212,6 +219,7 @@ export function CanvasToolbar() {
     )
     toastSyncPartnerWarnings(collectSyncPartnerWarningsWithChildren(nodes, selectedSpecificationId || '', allSpecs))
     toastFixedBarWarnings(collectFixedBarWarningsWithChildren(nodes, edges, selectedSpecificationId || '', allSpecs))
+    toastNoteWarnings(collectNoteWarningsWithChildren(nodes, selectedSpecificationId || '', allSpecs))
     await handleCreateRuntimePackage()
   }
 

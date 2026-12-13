@@ -559,7 +559,7 @@ The **Delete** button at the top of the Inspector removes the selected element.
 
 | Element             | Purpose                                                        | Options                                                                                                                                                                                                                                                                                                         |
 | ------------------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Text**            | Body text                                                      | Content, edited in a rich-text editor (double-click the element, or **Edit content…**): bold, italic, color, size (`xs`–`3xl`), alignment, and input-parameter placeholders                                                                                                                                     |
+| **Text**            | Body text                                                      | Content, edited in a rich-text editor (double-click the element, or **Edit content…**): bold, italic, color, size (`xs`–`3xl`), lists, alignment, links, notes and input-parameter placeholders (see **Formatting Text, Links and Notes** below)                                                                |
 | **Header**          | A heading                                                      | The same as Text; starts bold at size `xl`                                                                                                                                                                                                                                                                      |
 | **Text Input**      | A single-line input                                            | Field name; **Input Mode** (Any Text, Number, Phone Number, Password, Dropdown List, Combo Box); Required; Label; Default Value; Placeholder (fixed text or an input parameter); Size; Output Parameter. Dropdown List and Combo Box add a **List Source**: fixed items (label and value) or an input parameter |
 | **Multi Line Text** | A multi-line text area                                         | Field name; Required; Label; Default Value; Placeholder; **Rows** (1–20, default 4); Output Parameter                                                                                                                                                                                                           |
@@ -576,6 +576,35 @@ The **Delete** button at the top of the Inspector removes the selected element.
 > - A **Default Value** can be fixed text, a Value Property name, or one of the step's input parameters.
 > - To show an input parameter inside Text or Header content, choose it from **Insert parameter…** in the content editor, where it appears as a chip. At runtime the chip, stored as `{{ParameterName}}`, is replaced by the parameter's value.
 > - A **List Source** set to an input parameter takes its items from that parameter at runtime. The items shown in the designer are only examples, so leave room for the real list.
+
+#### Formatting Text, Links and Notes
+
+Double-click a Text or Header element, or choose **Edit content…**, to open the content editor. Its toolbar formats the text, and it is also where links and notes are made.
+
+**The Size control does two different things.** A small label to the left of **Size** says which one applies right now. It is easy to miss, so check it before you pick a size:
+
+| Label             | When it shows                     | What a size change does                                            |
+| ----------------- | --------------------------------- | ------------------------------------------------------------------ |
+| **Whole block**   | Nothing is selected in the editor | Sets the size of the whole element                                 |
+| **Selected text** | Some text is selected             | Sets the size of only that text, which can differ from the element |
+
+- **Both follow the device tab.** A size chosen on the Desktop tab is the base. Tablet and Phone use it, showing _(from Desktop)_ or _(from Tablet)_, until you choose a size on that tab. A size chosen on the Tablet or Phone tab applies to that device only.
+- **Same as block.** For selected text, choosing **Same as block** removes the size chosen on the current tab. On Tablet or Phone the text then follows the next larger device again.
+- **If the label and the text disagree.** With nothing selected, **Whole block** shows the element's size. A phrase inside it that was given its own size keeps that size. Select the phrase to see or change it.
+- **Color and style.** Color, bold, italic, underline and strikethrough apply to the selected text. They are the same on every device.
+- **The other Text size control.** **Text size** at the top of the Inspector sets the size of the step's button text for the whole form. It does not change the selected element.
+
+**Links.** Select text and choose **Link**, then enter an address starting with `https://`, `http://` or `mailto:`. The address can also contain an input parameter, such as `{{SopUrl}}`. The link opens in a new browser tab, so the operator's task stays open. In the designer a link whose address contains a parameter is shown as a link but cannot be clicked, because the parameter has no value until the workflow runs.
+
+**Notes.** A note is a titled popup holding text, headers, images and dividers. Use one for an explanation or a picture that would crowd the form.
+
+- **Make a note.** Select text, choose **Note**, then pick an existing note or **New note…**. The selected text becomes a link with a dotted underline that opens the note. You can also add a note with **New note** in the **Notes** panel.
+- **Edit a note.** Pick the note in the **Notes** panel. The canvas shows the note in place of the form, and elements are added and arranged the same way. **Back to form** returns to the form.
+- **Note width.** A note opens at popup width on every device, so it uses the Phone arrangement and Phone sizes when it has them.
+- **Rename or delete.** Use the **Notes** panel. Deleting a note turns its links back into plain text. One **Undo** restores the note and its links.
+- **Not linked.** The **Notes** panel shows how many links open each note. A note marked **Not linked** can never be opened by an operator.
+- **Opening a note at runtime.** The operator closes it with the ✕ button, the Escape key, a click outside it, or Back on a phone. Opening a note is not recorded in the history.
+- **PDF.** The workflow PDF prints each note after its form, under **Note:** and the note's title, and prints a link's address in brackets after the linked text.
 
 #### The Step's Bottom Bar
 

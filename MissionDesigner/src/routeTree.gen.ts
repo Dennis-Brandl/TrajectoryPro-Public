@@ -14,6 +14,8 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
+import { Route as AuthenticatedBuzzIndexRouteImport } from './routes/_authenticated/buzz/index'
+import { Route as AuthenticatedBuzzJobIdRouteImport } from './routes/_authenticated/buzz/$jobId'
 
 const SetupRoute = SetupRouteImport.update({
   id: '/setup',
@@ -39,18 +41,32 @@ const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
   path: '/admin',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const AuthenticatedBuzzIndexRoute = AuthenticatedBuzzIndexRouteImport.update({
+  id: '/buzz/',
+  path: '/buzz/',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedBuzzJobIdRoute = AuthenticatedBuzzJobIdRouteImport.update({
+  id: '/buzz/$jobId',
+  path: '/buzz/$jobId',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute
   '/login': typeof LoginRoute
   '/setup': typeof SetupRoute
   '/admin': typeof AuthenticatedAdminRoute
+  '/buzz/$jobId': typeof AuthenticatedBuzzJobIdRoute
+  '/buzz/': typeof AuthenticatedBuzzIndexRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/setup': typeof SetupRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/': typeof AuthenticatedIndexRoute
+  '/buzz/$jobId': typeof AuthenticatedBuzzJobIdRoute
+  '/buzz': typeof AuthenticatedBuzzIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -59,12 +75,14 @@ export interface FileRoutesById {
   '/setup': typeof SetupRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
+  '/_authenticated/buzz/$jobId': typeof AuthenticatedBuzzJobIdRoute
+  '/_authenticated/buzz/': typeof AuthenticatedBuzzIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/login' | '/setup' | '/admin'
+  fullPaths: '/' | '/login' | '/setup' | '/admin' | '/buzz/$jobId' | '/buzz/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/login' | '/setup' | '/admin' | '/'
+  to: '/login' | '/setup' | '/admin' | '/' | '/buzz/$jobId' | '/buzz'
   id:
     | '__root__'
     | '/_authenticated'
@@ -72,6 +90,8 @@ export interface FileRouteTypes {
     | '/setup'
     | '/_authenticated/admin'
     | '/_authenticated/'
+    | '/_authenticated/buzz/$jobId'
+    | '/_authenticated/buzz/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -117,17 +137,35 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/buzz/': {
+      id: '/_authenticated/buzz/'
+      path: '/buzz'
+      fullPath: '/buzz/'
+      preLoaderRoute: typeof AuthenticatedBuzzIndexRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/buzz/$jobId': {
+      id: '/_authenticated/buzz/$jobId'
+      path: '/buzz/$jobId'
+      fullPath: '/buzz/$jobId'
+      preLoaderRoute: typeof AuthenticatedBuzzJobIdRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
   }
 }
 
 interface AuthenticatedRouteChildren {
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRoute
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
+  AuthenticatedBuzzJobIdRoute: typeof AuthenticatedBuzzJobIdRoute
+  AuthenticatedBuzzIndexRoute: typeof AuthenticatedBuzzIndexRoute
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedAdminRoute: AuthenticatedAdminRoute,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
+  AuthenticatedBuzzJobIdRoute: AuthenticatedBuzzJobIdRoute,
+  AuthenticatedBuzzIndexRoute: AuthenticatedBuzzIndexRoute,
 }
 
 const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(

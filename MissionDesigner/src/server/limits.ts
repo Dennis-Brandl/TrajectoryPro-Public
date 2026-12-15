@@ -44,6 +44,10 @@ export const MAX_IMPORT_TOTAL_BYTES = 100 * 1024 * 1024 // 104_857_600 (zip-bomb
 export const MAX_IMAGES_PER_IMPORT = 500
 export const MAX_IMPORT_ENTRIES = 1100 // 500 specs (encoded as JSON inside one entry) + 500 images + slack
 
+// Buzz add-on: the PDF an author hands to Buzz. Buzz enforces the same cap, and 100 pages.
+export const MAX_BUZZ_PDF_BYTES = 25 * 1024 * 1024 // 26_214_400
+export const MAX_BUZZ_REQUEST_BYTES = MAX_BUZZ_PDF_BYTES + 1024 * 1024 // the PDF plus 1 MB of multipart overhead
+
 // Backup restore limits (data-safety spec 2026-10-21). Larger than the package-import caps so any
 // backup this Designer exports can be restored; GET /api/backup refuses content beyond them.
 // Largest backup file the inspect and restore routes accept. The export refuses to hand out a file past this.

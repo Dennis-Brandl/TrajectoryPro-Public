@@ -26,6 +26,7 @@ import {
   getEditLockedStates,
   putEditLockedStates,
 } from '@/lib/admin/adminClient'
+import { useUnsavedAdminTab } from '../unsavedAdminTab'
 
 export function EditLockCard() {
   const [saved, setSaved] = useState<Set<SpecificationState> | null>(null)
@@ -57,25 +58,31 @@ export function EditLockCard() {
     })
   }
 
-  const handleSave = async () => {
+  /** Resolves with whether the changes were saved. */
+  const handleSave = async (): Promise<boolean> => {
+    if (saving) return false
     setSaving(true)
     try {
       const states = await putEditLockedStates(ALL_SPECIFICATION_STATES.filter((s) => draft.has(s)))
       setSaved(new Set(states))
       setDraft(new Set(states))
       toast.success('Edit-lock setting saved')
+      return true
     } catch (err) {
       toast.error(adminErrorMessage(err, 'Failed to save edit-lock setting'))
+      return false
     } finally {
       setSaving(false)
     }
   }
 
+  useUnsavedAdminTab(dirty, handleSave)
+
   return (
     <div className="rounded-md border border-border bg-background p-4 space-y-3">
       <div className="flex items-center justify-between">
         <h3 className="text-sm font-semibold text-foreground">Lifecycle Edit Lock</h3>
-        <Button size="sm" onClick={handleSave} disabled={!dirty || saving}>
+        <Button size="sm" onClick={() => void handleSave()} disabled={!dirty || saving}>
           {saving ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Save className="h-4 w-4 mr-2" />}
           Save
         </Button>

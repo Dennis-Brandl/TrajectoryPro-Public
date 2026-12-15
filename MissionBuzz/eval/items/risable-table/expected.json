@@ -1,0 +1,20 @@
+{
+  "note": "A one-page step table. Every table row is one step; the pour, put, append and place rows are one layering action.",
+  "procedures": [
+    {
+      "name": "Risable",
+      "steps": [
+        11,
+        12
+      ],
+      "phases": [
+        "Layer",
+        "Incursion",
+        "Stalactite"
+      ],
+      "decisions": 0,
+      "parallel": 0
+    }
+  ],
+  "resources": []
+}

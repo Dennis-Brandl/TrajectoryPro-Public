@@ -1,0 +1,63 @@
+[
+  {
+    "library": "Workshop Process Actions",
+    "name": "Mix",
+    "description": "Mix together two ingredients.",
+    "inputs": [
+      "AgitationType"
+    ],
+    "outputs": [
+      "Appearance"
+    ]
+  },
+  {
+    "library": "Workshop Process Actions",
+    "name": "Add Layer",
+    "description": "Add a layer of one ingredient above the existing layer, or at the bottom of the container if the container is empty.",
+    "inputs": [
+      "Material",
+      "Height"
+    ],
+    "outputs": [
+      "Appearance",
+      "Height"
+    ]
+  },
+  {
+    "library": "Workshop Process Actions",
+    "name": "Add Inclusion",
+    "description": "Add an inclusion of material, placed with a hollow insertion device that is filled and then removed.",
+    "inputs": [
+      "Material",
+      "Diameter",
+      "Position"
+    ],
+    "outputs": [
+      "MaterialID"
+    ]
+  },
+  {
+    "library": "Workshop Process Actions",
+    "name": "Make Stalactite",
+    "description": "Make a stalactite, a downward sloping valley into existing layers.",
+    "inputs": [
+      "Depth",
+      "Position"
+    ],
+    "outputs": [
+      "Appearance"
+    ]
+  },
+  {
+    "library": "Workshop Process Actions",
+    "name": "Make Stalagmite",
+    "description": "Make a stalagmite, an upward sloping hill of material from lower layers.",
+    "inputs": [
+      "Depth",
+      "Position"
+    ],
+    "outputs": [
+      "Appearance"
+    ]
+  }
+]

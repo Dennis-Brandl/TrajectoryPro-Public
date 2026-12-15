@@ -88,5 +88,10 @@ docs/superpowers/
 # Generated at build time (build:help); not tracked
 public/help.html
 
+# Scratch folders of the Buzz checks (MissionBuzz/scripts/compose-check.sh and container-check.sh).
+# They hold made-up secrets; the checks remove them when they end.
+/.buzz-compose-check/
+/.buzz-container-check-*/
+
 # Visual Studio workspace state (excluded from Pro)
 .vs/

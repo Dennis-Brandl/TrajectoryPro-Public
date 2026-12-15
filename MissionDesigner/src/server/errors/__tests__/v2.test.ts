@@ -152,6 +152,17 @@ describe('v2 error codes — wflibx import + signup gate registration (audit ite
     'signup_closed',
     'move_name_conflict',
     'move_target_invalid',
+    'buzz_unavailable',
+    'buzz_needs_library_rights',
+    'buzz_not_a_pdf',
+    'buzz_not_ready',
+    'buzz_bad_edits',
+    'buzz_bad_settings',
+    'buzz_settings_changed',
+    'buzz_busy',
+    'buzz_package_invalid',
+    'buzz_import_warnings',
+    'buzz_draft_exists',
   ])('%s is in the closed enum', (code) => {
     expect(isV2ErrorCode(code)).toBe(true)
   })

@@ -1,0 +1,55 @@
+{
+  "note": "Three prose recipes from a batch control training exercise by Lynn W. Craig, used with credit. Expected phases follow the exercise's Process Cell Functions answer sheet; a gradual addition counts as Charge.",
+  "procedures": [
+    {
+      "name": "Quick Release Grease",
+      "steps": [
+        10,
+        18
+      ],
+      "phases": [
+        "Charge",
+        "Heat",
+        "Agitate",
+        "Rinse",
+        "Hold",
+        "Transfer",
+        "Sample"
+      ],
+      "decisions": 1,
+      "parallel": 1
+    },
+    {
+      "name": "Velvet Rubber Coating Base",
+      "steps": [
+        7,
+        13
+      ],
+      "phases": [
+        "Charge",
+        "Heat",
+        "Agitate",
+        "Sample",
+        "Transfer"
+      ],
+      "decisions": 2,
+      "parallel": 1
+    },
+    {
+      "name": "Baby Blue Bunting Bleach",
+      "steps": [
+        6,
+        11
+      ],
+      "phases": [
+        "Charge",
+        "Agitate",
+        "Rinse",
+        "Sample"
+      ],
+      "decisions": 0,
+      "parallel": 1
+    }
+  ],
+  "resources": []
+}

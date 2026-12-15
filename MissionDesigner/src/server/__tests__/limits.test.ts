@@ -31,6 +31,8 @@ import {
 } from '../limits'
 import {
   MAX_IMPORT_ZIP_BYTES,
+  MAX_BUZZ_PDF_BYTES,
+  MAX_BUZZ_REQUEST_BYTES,
   MAX_IMPORT_PER_ENTRY_BYTES,
   MAX_IMPORT_TOTAL_BYTES,
   MAX_IMAGES_PER_IMPORT,
@@ -54,6 +56,12 @@ describe('limits: §2.13 hard limits are pinned', () => {
   it('RATE_LIMIT_MUTATING_PER_MIN = 120', () => expect(RATE_LIMIT_MUTATING_PER_MIN).toBe(120))
   it('RATE_LIMIT_READS_PER_MIN = 6000', () => expect(RATE_LIMIT_READS_PER_MIN).toBe(6000))
   it('MAX_IMAGE_REF_BULK_ITEMS = 50', () => expect(MAX_IMAGE_REF_BULK_ITEMS).toBe(50))
+})
+
+describe('limits: Buzz upload', () => {
+  it('MAX_BUZZ_PDF_BYTES = 26_214_400 (25 MB)', () => expect(MAX_BUZZ_PDF_BYTES).toBe(25 * 1024 * 1024))
+  it('MAX_BUZZ_REQUEST_BYTES leaves 1 MB for the rest of the form', () =>
+    expect(MAX_BUZZ_REQUEST_BYTES).toBe(26 * 1024 * 1024))
 })
 
 describe('limits: §2.13 import limits are pinned (Plan 2b)', () => {

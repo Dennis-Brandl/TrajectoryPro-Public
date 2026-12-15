@@ -1,0 +1,23 @@
+{
+  "note": "The Espial table with the workshop's library of process actions supplied as existing actions. Espial needs layers and one inclusion, so those two library actions should be reused.",
+  "procedures": [
+    {
+      "name": "Espial",
+      "steps": [
+        10,
+        11
+      ],
+      "phases": [
+        "Add Layer",
+        "Add Inclusion"
+      ],
+      "decisions": 0,
+      "parallel": 0
+    }
+  ],
+  "resources": [],
+  "reuse": [
+    "Add Layer",
+    "Add Inclusion"
+  ]
+}

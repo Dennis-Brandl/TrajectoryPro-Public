@@ -25,6 +25,8 @@ Copy `.env.example` to `.env` and configure:
 | `DATABASE_URL`       | (required)              | PostgreSQL connection string (e.g. `postgres://user:pass@host/db`)    |
 | `ALLOWED_ORIGINS`    | `http://localhost:5173` | Comma-separated allowed CORS origins                                  |
 | `BETTER_AUTH_SECRET` | (required)              | Secret for auth session signing. Generate with `openssl rand -hex 32` |
+| `BUZZ_URL`           | (unset)                 | Address of the optional Buzz service. Unset = no Buzz in Designer     |
+| `BUZZ_SHARED_SECRET` | (unset)                 | Same value as the Buzz service's, at least 32 characters              |
 
 ## Architecture Overview
 

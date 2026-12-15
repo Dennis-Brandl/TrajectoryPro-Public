@@ -80,6 +80,18 @@ export const V2_ERROR_CODES = [
   // Move between libraries
   'move_name_conflict', // 409 — destination library already has an element with this name
   'move_target_invalid', // 422 — destination is the same library, another type or team, or not allowed
+  // Buzz add-on (/api/buzz/*, mounted only when BUZZ_URL is set)
+  'buzz_unavailable', // 502 — the Buzz service did not answer, answered too slowly, or failed
+  'buzz_needs_library_rights', // 403 — the author may not create environment and action libraries in the team
+  'buzz_not_a_pdf', // 422 — the uploaded file is not a PDF
+  'buzz_not_ready', // 409 — the job has not finished
+  'buzz_bad_edits', // 422 — a review edit cannot be made; `message` says why
+  'buzz_bad_settings', // 422 — Buzz cannot use a setting; `fields` names which
+  'buzz_settings_changed', // 409 — another administrator saved the Buzz settings since they were read
+  'buzz_busy', // 409 — the job is already waiting or running, or this draft is being created
+  'buzz_package_invalid', // 422 — Buzz could not build a valid draft; `problems` lists why
+  'buzz_import_warnings', // 422 — Designer would have imported the draft only in part; nothing was imported
+  'buzz_draft_exists', // 409 — this procedure was already made into a draft; `rootSpecId` says which
   // Signup gate middleware
   'signup_closed', // 403 — self-serve signup disabled
 ] as const

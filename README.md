@@ -22,6 +22,7 @@ that runs the fleet.
 | Mission Autopilot | `MissionAutopilot/` | Action server and console: hosts the environment actions that workflows call, with handlers written in Python |
 | Mission Autopilot Tester | `MissionAutopilotTester/` | Browser harness for exercising any action server's REST API directly |
 | Mission Broker | `MissionBroker/` | Action server for the Distributed Workflow actions: lets a running workflow create, start, control and wait for other runtime workflows (see the [guide](docs/DISTRIBUTED_WORKFLOW_LIBRARY.md)) |
+| Buzz (optional) | `MissionBuzz/` | this repository | Add-on to Mission Designer: reads the text of a PDF procedure and drafts a workflow for an author to check. Runs entirely on your own machines, with a model server you choose. Setup: [`DOCKER-README.md`](DOCKER-README.md), **Buzz (optional)**. |
 | Mission FormKit | `MissionFormKit/` | Shared form document schema, tokens, and renderer used by Mission Designer and Mission Pilot |
 | Mission Control DB | `mission-control-db/` | Shared Postgres schema, migrations, and data access used by Mission Commander and Mission Engine |
 

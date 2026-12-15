@@ -94,7 +94,7 @@ manage() {
 
 manage ".env" "POSTGRES_PASSWORD ENGINE_INTERNAL_TOKEN MISSION_BROKER_TOKEN ACTIONS_API_KEY MISSION_ENGINE_AUTH_SECRET" \
   "trajectorypro_missioncommander-pgdata trajectorypro_missionautopilot-pgdata"
-manage "MissionDesigner/.env" "POSTGRES_PASSWORD" "missiondesigner_missiondesigner-pgdata"
+manage "MissionDesigner/.env" "POSTGRES_PASSWORD BUZZ_SHARED_SECRET" "missiondesigner_missiondesigner-pgdata"
 manage "MissionAutopilot/.env" "POSTGRES_PASSWORD ACTIONS_API_KEY" "missionautopilot_missionautopilot-pgdata"
 manage "mission-control-db/.env" "POSTGRES_PASSWORD" "mission-control-db_mission_control_pg"
 exit 0

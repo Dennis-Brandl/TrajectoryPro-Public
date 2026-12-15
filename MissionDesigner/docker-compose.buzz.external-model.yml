@@ -1,0 +1,11 @@
+# Optional, with docker-compose.buzz.yml: do not start the bundled model server.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.buzz.yml -f docker-compose.buzz.external-model.yml up --build -d
+#
+# For a site that uses its own model server. Choose the server in Designer: Administration > Buzz.
+# Documents are then sent to that server, and nowhere else.
+
+services:
+  buzz-ollama:
+    profiles:
+      - buzz-bundled-model

@@ -13,6 +13,7 @@
 // limitations under the License.
 
 import { defineConfig, devices } from '@playwright/test'
+import { BUZZ_E2E } from './e2e/support/start-buzz.mjs'
 
 // E2E runs against a dedicated, disposable Postgres database — never the
 // dev/container instance. webServer.env sets this for the server child; we set
@@ -89,19 +90,34 @@ export default defineConfig({
    * NODE_ENV must remain 'development' — 'test' would make the DB factory pick
    * PGlite instead of the real pg Pool, defeating the e2e fidelity gate.
    * env is forwarded to the API child (dev-start.mjs spreads process.env).
+   * A second server runs the Buzz add-on for e2e/buzz.spec.ts (see e2e/support/start-buzz.mjs).
    */
-  webServer: {
-    command: 'node scripts/e2e-reset-db.mjs && npm run dev:all',
-    url: 'http://localhost:5174',
-    reuseExistingServer: false,
-    timeout: 120_000,
-    stdout: 'pipe',
-    stderr: 'pipe',
-    env: {
-      DATABASE_URL: 'postgres://postgres:postgres@localhost:5433/mission_designer_e2e',
-      PORT: '3001',
-      VITE_PORT: '5174',
-      NODE_ENV: 'development',
+  webServer: [
+    {
+      command: 'node scripts/e2e-reset-db.mjs && npm run dev:all',
+      url: 'http://localhost:5174',
+      reuseExistingServer: false,
+      timeout: 120_000,
+      stdout: 'pipe',
+      stderr: 'pipe',
+      env: {
+        DATABASE_URL: 'postgres://postgres:postgres@localhost:5433/mission_designer_e2e',
+        PORT: '3001',
+        VITE_PORT: '5174',
+        NODE_ENV: 'development',
+        // The Buzz add-on, served by the second web server below.
+        BUZZ_URL: `http://127.0.0.1:${BUZZ_E2E.port}`,
+        BUZZ_SHARED_SECRET: BUZZ_E2E.secret,
+      },
     },
-  },
+    {
+      // The real Buzz service (../MissionBuzz) on a fake model and a throwaway data folder.
+      command: 'node e2e/support/start-buzz.mjs',
+      url: `http://127.0.0.1:${BUZZ_E2E.port}/health`,
+      reuseExistingServer: false,
+      timeout: 60_000,
+      stdout: 'pipe',
+      stderr: 'pipe',
+    },
+  ],
 })

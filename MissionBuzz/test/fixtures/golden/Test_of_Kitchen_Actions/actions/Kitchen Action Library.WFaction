@@ -1,0 +1,243 @@
+{
+  "local_id": "Kitchen Action Library",
+  "oid": "16b23548-1ce1-421a-b636-1778fea0c503",
+  "version": "1.0.0",
+  "last_modified_date": "2026-08-02T20:17:22.634Z",
+  "action_specifications": [
+    {
+      "local_id": "BakeItem",
+      "oid": "114974ec-a129-4b13-81d9-a1413368fed2",
+      "description": "Bake an item for a duration in a specified oven; report doneness.",
+      "version": "1.0.0",
+      "last_modified_date": "2026-08-02T20:17:22.637Z",
+      "input_parameter_specifications": [
+        {
+          "id": "item",
+          "oid": "7000000000016",
+          "description": "Item being baked",
+          "default_value": "cookies",
+          "entries": []
+        },
+        {
+          "id": "oven_id",
+          "oid": "7000000000017",
+          "description": "Oven identifier",
+          "default_value": "OVEN-A",
+          "entries": []
+        },
+        {
+          "id": "duration_min",
+          "oid": "7000000000018",
+          "description": "Bake duration (minutes)",
+          "default_value": "12",
+          "entries": []
+        }
+      ],
+      "output_parameter_specifications": [
+        {
+          "id": "doneness",
+          "oid": "7000000000019",
+          "description": "\"done\" | \"underdone\"",
+          "target": "doneness",
+          "entries": []
+        },
+        {
+          "id": "internal_temp_c",
+          "oid": "7000000000020",
+          "description": "Measured internal temp (°C)",
+          "target": "internal_temp_c",
+          "entries": []
+        },
+        {
+          "id": "status",
+          "oid": "7000000000021",
+          "description": "0=success, 1=abort, 2=timeout",
+          "target": "status",
+          "entries": []
+        }
+      ],
+      "action_visibility": "opaque"
+    },
+    {
+      "local_id": "MeasureIngredient",
+      "oid": "195026ee-6c06-40fb-8d00-de8a6949d179",
+      "description": "Portion an ingredient into prep portions.",
+      "version": "1.0.0",
+      "last_modified_date": "2026-08-02T20:17:22.640Z",
+      "input_parameter_specifications": [
+        {
+          "id": "ingredient",
+          "oid": "7000000000005",
+          "description": "Ingredient name",
+          "default_value": "flour",
+          "entries": []
+        },
+        {
+          "id": "amount_g",
+          "oid": "7000000000006",
+          "description": "Total amount (g)",
+          "default_value": "500",
+          "entries": []
+        },
+        {
+          "id": "unit",
+          "oid": "7000000000007",
+          "description": "Unit label",
+          "default_value": "g",
+          "entries": []
+        }
+      ],
+      "output_parameter_specifications": [
+        {
+          "id": "portions",
+          "oid": "7000000000008",
+          "description": "Number of prep portions produced",
+          "target": "portions",
+          "entries": []
+        },
+        {
+          "id": "notes",
+          "oid": "7000000000009",
+          "description": "Human-readable summary",
+          "target": "notes",
+          "entries": []
+        },
+        {
+          "id": "status",
+          "oid": "7000000000010",
+          "description": "0=success, 1=abort, 2=timeout",
+          "target": "status",
+          "entries": []
+        }
+      ],
+      "action_visibility": "opaque"
+    },
+    {
+      "local_id": "MixIngredients",
+      "oid": "0e68b270-797f-4af1-b1d8-0ef8bde80b84",
+      "description": "Mix ingredients in a bowl at a given speed for a duration.",
+      "version": "1.0.0",
+      "last_modified_date": "2026-08-02T20:17:22.641Z",
+      "input_parameter_specifications": [
+        {
+          "id": "bowl_id",
+          "oid": "7000000000011",
+          "description": "Bowl identifier",
+          "default_value": "BOWL-1",
+          "entries": []
+        },
+        {
+          "id": "speed",
+          "oid": "7000000000012",
+          "description": "Mixer speed (1-5)",
+          "default_value": "3",
+          "entries": []
+        },
+        {
+          "id": "duration_s",
+          "oid": "7000000000013",
+          "description": "Mix duration (seconds)",
+          "default_value": "60",
+          "entries": []
+        }
+      ],
+      "output_parameter_specifications": [
+        {
+          "id": "mix_quality",
+          "oid": "7000000000014",
+          "description": "\"uniform\" | \"lumpy\"",
+          "target": "mix_quality",
+          "entries": []
+        },
+        {
+          "id": "status",
+          "oid": "7000000000015",
+          "description": "0=success, 1=abort, 2=timeout",
+          "target": "status",
+          "entries": []
+        }
+      ],
+      "action_visibility": "opaque"
+    },
+    {
+      "local_id": "PlateAndServe",
+      "oid": "94630d13-103e-4e8b-b829-024d7c56a21d",
+      "description": "Plate the order, garnish, and serve.",
+      "version": "1.0.0",
+      "last_modified_date": "2026-08-02T20:17:22.641Z",
+      "input_parameter_specifications": [
+        {
+          "id": "order_id",
+          "oid": "7000000000022",
+          "description": "Order identifier",
+          "default_value": "ORD-001",
+          "entries": []
+        },
+        {
+          "id": "garnish",
+          "oid": "7000000000023",
+          "description": "Garnish name",
+          "default_value": "chive",
+          "entries": []
+        }
+      ],
+      "output_parameter_specifications": [
+        {
+          "id": "plated_at",
+          "oid": "7000000000024",
+          "description": "ISO 8601 timestamp of plate-out",
+          "target": "plated_at",
+          "entries": []
+        },
+        {
+          "id": "status",
+          "oid": "7000000000025",
+          "description": "0=success, 1=abort, 2=timeout",
+          "target": "status",
+          "entries": []
+        }
+      ],
+      "action_visibility": "opaque"
+    },
+    {
+      "local_id": "PreheatOven",
+      "oid": "df59036a-c043-439d-8b66-80586e169b86",
+      "description": "Bring an oven to a target temperature.",
+      "version": "1.0.0",
+      "last_modified_date": "2026-08-02T20:17:22.642Z",
+      "input_parameter_specifications": [
+        {
+          "id": "oven_id",
+          "oid": "7000000000001",
+          "description": "Oven identifier",
+          "default_value": "OVEN-A",
+          "entries": []
+        },
+        {
+          "id": "target_temp_c",
+          "oid": "7000000000002",
+          "description": "Target temp (°C)",
+          "default_value": "200",
+          "entries": []
+        }
+      ],
+      "output_parameter_specifications": [
+        {
+          "id": "achieved_temp_c",
+          "oid": "7000000000003",
+          "description": "Reported achieved temp (°C)",
+          "target": "achieved_temp_c",
+          "entries": []
+        },
+        {
+          "id": "status",
+          "oid": "7000000000004",
+          "description": "0=success, 1=abort, 2=timeout",
+          "target": "status",
+          "entries": []
+        }
+      ],
+      "action_visibility": "opaque"
+    }
+  ]
+}

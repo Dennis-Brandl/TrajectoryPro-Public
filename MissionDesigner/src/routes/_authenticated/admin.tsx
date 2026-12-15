@@ -13,7 +13,7 @@
 // limitations under the License.
 
 import { createFileRoute, getRouteApi, useNavigate } from '@tanstack/react-router'
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { Button, Tabs, TabsList, TabsTrigger, TabsContent } from '@mission/ui'
 import { AccountsTab } from '@/components/admin/AccountsTab'
@@ -23,6 +23,9 @@ import { CleanupTab } from '@/components/admin/CleanupTab'
 import { TeamsTab } from '@/components/admin/TeamsTab'
 import { RolesTab } from '@/components/admin/RolesTab'
 import { ESignatureRolesTab } from '@/components/admin/ESignatureRolesTab'
+import { UnsavedAdminGuard } from '@/components/admin/UnsavedAdminGuard'
+import { BuzzSettingsTab } from '@/components/admin/BuzzSettingsTab'
+import { usePrincipal } from '@/stores/principalStore'
 import { HeaderTools } from '@/components/shell/HeaderTools'
 
 const authenticatedRoute = getRouteApi('/_authenticated')
@@ -39,6 +42,7 @@ const TABS = [
   { key: 'workflow', label: 'Workflows' },
   { key: 'database', label: 'Database' },
   { key: 'cleanup', label: 'Cleanup' },
+  { key: 'buzz', label: 'Buzz' },
 ] as const
 
 type TabKey = (typeof TABS)[number]['key']
@@ -48,15 +52,10 @@ export function AdminPage() {
   const { user } = authenticatedRoute.useRouteContext()
   const isAdmin = (user as { isAdministrator?: boolean })?.isAdministrator === true
   const { tab: requestedTab } = adminRoute.useSearch()
-  const [activeTab, setActiveTab] = useState<TabKey>(requestedTab ?? 'accounts')
-
-  // The rail's Teams / Account icons can land here while this page is already open:
-  // follow a changed ?tab= (adjust-state-during-render, not an effect).
-  const [seenTab, setSeenTab] = useState(requestedTab)
-  if (requestedTab !== seenTab) {
-    setSeenTab(requestedTab)
-    if (requestedTab) setActiveTab(requestedTab)
-  }
+  // The open tab is the one in ?tab=, so that every way to another tab passes the unsaved-changes guard.
+  // The Buzz tab is there only when the Buzz add-on is set up.
+  const hasBuzz = usePrincipal()?.buzz === true
+  const activeTab: TabKey = !requestedTab || (requestedTab === 'buzz' && !hasBuzz) ? 'accounts' : requestedTab
 
   // Redirect non-admin users
   useEffect(() => {
@@ -77,14 +76,16 @@ export function AdminPage() {
         <h1 className="shrink-0 text-sm font-semibold text-foreground">Administration</h1>
       </HeaderTools>
 
+      <UnsavedAdminGuard />
+
       <Tabs
         value={activeTab}
-        onValueChange={(v) => setActiveTab(v as TabKey)}
+        onValueChange={(v) => void navigate({ to: '/admin', search: { tab: v as TabKey }, replace: true })}
         className="flex min-h-0 flex-1 flex-col gap-0"
       >
         {/* Tab bar */}
         <TabsList className="h-auto w-full shrink-0 justify-start overflow-x-auto">
-          {TABS.map((tab) => (
+          {TABS.filter((tab) => tab.key !== 'buzz' || hasBuzz).map((tab) => (
             <TabsTrigger key={tab.key} value={tab.key}>
               {tab.label}
             </TabsTrigger>
@@ -104,6 +105,7 @@ export function AdminPage() {
             {activeTab === 'workflow' && <LibraryAdminTab entityType="workflow" />}
             {activeTab === 'database' && <DatabaseTab />}
             {activeTab === 'cleanup' && <CleanupTab />}
+            {activeTab === 'buzz' && <BuzzSettingsTab />}
           </div>
         </TabsContent>
       </Tabs>

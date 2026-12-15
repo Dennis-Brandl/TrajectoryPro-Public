@@ -1,0 +1,88 @@
+# Optional: Buzz, the add-on that drafts a workflow from a PDF. Use it together with docker-compose.yml:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.buzz.yml up --build -d
+#
+# Download the model once (the only step that uses the internet):
+#
+#   docker compose -f docker-compose.yml -f docker-compose.buzz.yml --profile buzz-setup run --rm buzz-model-pull
+#
+# See DOCKER-README.md, "Buzz (optional)". Without this file Designer runs exactly as before.
+#
+# Buzz and the model publish no ports. The bundled model server has no route out of its network.
+# Buzz has one, so that an administrator can choose another model server in Designer
+# (Administration > Buzz). Buzz calls only the model server that is set there: a document goes
+# from Designer to Buzz to that server, and nowhere else.
+#
+# The BUZZ_... settings below are the defaults. What an administrator saves in Designer replaces them.
+
+services:
+  mission-designer:
+    environment:
+      - BUZZ_URL=http://mission-buzz:8787
+      - BUZZ_SHARED_SECRET=${BUZZ_SHARED_SECRET:?Run scripts/setup-secrets.sh}
+    networks:
+      - default
+      - buzz-private
+
+  mission-buzz:
+    build:
+      context: ..
+      dockerfile: MissionBuzz/Dockerfile
+    environment:
+      - BUZZ_HOST=0.0.0.0
+      - BUZZ_DATA_DIR=/data
+      - BUZZ_SHARED_SECRET=${BUZZ_SHARED_SECRET:?Run scripts/setup-secrets.sh}
+      - BUZZ_MODEL_URL=${BUZZ_MODEL_URL:-http://buzz-ollama:11434/v1}
+      - BUZZ_MODEL=${BUZZ_MODEL:-qwen3.5:9b}
+      - BUZZ_MODEL_API_KEY=${BUZZ_MODEL_API_KEY:-}
+      - BUZZ_MODEL_REASONING=${BUZZ_MODEL_REASONING:-none}
+      - BUZZ_MODEL_TIMEOUT_MS=${BUZZ_MODEL_TIMEOUT_MS:-1800000}
+      - BUZZ_MODEL_RETRY_WAIT_MS=${BUZZ_MODEL_RETRY_WAIT_MS:-5000}
+      - BUZZ_CHUNK_WORDS=${BUZZ_CHUNK_WORDS:-250}
+      - BUZZ_JOB_KEEP_DAYS=${BUZZ_JOB_KEEP_DAYS:-7}
+    volumes:
+      - buzz-data:/data
+    networks:
+      - buzz-private
+      - buzz-model-out
+    # So that a model server on the Docker host itself can be reached by this name on Linux too.
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    restart: unless-stopped
+
+  # The bundled model server. It never reaches the internet: the model is put in its volume by
+  # buzz-model-pull below, or copied in on a site with no internet.
+  buzz-ollama:
+    image: ollama/ollama:0.40.22
+    environment:
+      - OLLAMA_CONTEXT_LENGTH=8192
+    volumes:
+      - buzz-models:/root/.ollama
+    networks:
+      - buzz-private
+    restart: unless-stopped
+
+  # Run once, by hand, to download the model. The only container here with a route to the internet.
+  buzz-model-pull:
+    image: ollama/ollama:0.40.22
+    profiles:
+      - buzz-setup
+    environment:
+      - MODEL=${BUZZ_MODEL:-qwen3.5:9b}
+    volumes:
+      - buzz-models:/root/.ollama
+    entrypoint:
+      - /bin/sh
+      - -c
+      - 'ollama serve >/dev/null 2>&1 & until ollama list >/dev/null 2>&1; do sleep 1; done; ollama pull "$$MODEL"'
+    restart: 'no'
+
+networks:
+  buzz-private:
+    internal: true
+  # An ordinary network, so that Buzz can reach a model server an administrator chooses.
+  buzz-model-out: {}
+
+volumes:
+  buzz-data:
+  buzz-models:

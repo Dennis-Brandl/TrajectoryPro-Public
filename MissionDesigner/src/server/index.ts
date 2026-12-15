@@ -34,6 +34,8 @@ import { mountGeneralApiRateLimit } from './middleware/generalApiRateLimit'
 import { mountSignupGate } from './middleware/signupGate'
 import { supersedeSweep } from './lifecycle/supersedeSweep'
 import { runAuthPurge } from './lifecycle/authPurge'
+import { buzzStartupWarning } from './buzz/buzzClient'
+import { mountBuzz } from './routes/buzz'
 
 const app = new Hono()
 
@@ -159,6 +161,12 @@ app.route('/api', adminRoutes)
 
 // Phase 35 §5.3: new /api/v2/* surface (Plan 2a). Reachable but unused by client.
 app.route('/api/v2', v2Routes)
+
+// Buzz add-on: /api/buzz/* exists only when BUZZ_URL and BUZZ_SHARED_SECRET are set.
+// It must be mounted before the SPA fallback below.
+const buzzWarning = buzzStartupWarning()
+if (buzzWarning) console.warn(buzzWarning)
+mountBuzz(app)
 
 // Static file serving for production (when frontend is built into ./public/)
 if (fs.existsSync('./public/index.html')) {

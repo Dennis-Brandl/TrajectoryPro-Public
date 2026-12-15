@@ -5,6 +5,7 @@
 #   - Mission Commander : docker-compose.yml `mission-commander`              -> MissionCommander/Dockerfile
 #   - Mission Engine    : docker-compose.yml `mission-engine`              -> MissionEngine/Dockerfile
 #   - Mission Broker    : docker-compose.yml `mission-broker`              -> MissionBroker/Dockerfile
+#   - Buzz              : MissionDesigner/docker-compose.buzz.yml (context: ..) -> MissionBuzz/Dockerfile
 #
 # The Designer build reproduces the dev sibling layout (MissionDesigner +
 # MissionFormKit) so its `file:` deps on @mission/form-* resolve as TS source.
@@ -40,6 +41,14 @@
 # consumes MissionFormKit's form-renderer/form-schema/form-tokens as `file:`
 # deps — MissionFormKit is already re-included above.
 !MissionPilot
+# Buzz (optional add-on, MissionDesigner/docker-compose.buzz.yml). Only what the service runs from:
+# its tests' documents, evaluation set, job data and output never enter an image.
+!MissionBuzz
+MissionBuzz/data
+MissionBuzz/out
+MissionBuzz/eval
+MissionBuzz/test
+MissionBuzz/scripts
 
 # Drop heavy / irrelevant content inside the re-included repos.
 **/node_modules

@@ -25,6 +25,7 @@ Mission Designer is a visual workflow specification editor for designing step-by
 17. [Draft Recovery](#17-draft-recovery)
 18. [User Accounts and Roles](#18-user-accounts-and-roles)
 19. [File Format Reference](#19-file-format-reference)
+20. [Drafting a Workflow from a Document (Buzz)](#20-drafting-a-workflow-from-a-document-buzz)
 
 ---
 
@@ -1423,6 +1424,10 @@ manifest.json               -- packageType: "environment-package"
 Use this format when you want to share a single environment together with the actions it
 references. Import treats it as a self-contained unit and creates exactly one environment.
 
+### Drafting from a Document
+
+If your administrator has set up Buzz, a workflow library's menu also has **Draft with Buzz…**, which drafts a workflow from a PDF procedure. See [Drafting a Workflow from a Document (Buzz)](#20-drafting-a-workflow-from-a-document-buzz).
+
 ---
 
 ## 14. Executing a Workflow
@@ -1597,3 +1602,138 @@ All exports use schema version 5.0. The schema uses snake_case field names in ex
 ### Identifiers
 
 Mission Designer uses Snowflake OIDs (Ordered Identifiers) -- 64-bit IDs that encode a timestamp, entity type, and sequence number. These replace UUIDs from earlier versions and are generated client-side.
+
+---
+
+## 20. Drafting a Workflow from a Document (Buzz)
+
+Buzz is an optional add-on. It reads the text of a PDF procedure, such as an SOP or a recipe, and drafts a workflow from it for you to check and finish.
+
+### What Buzz Does and Does Not Do
+
+Buzz drafts three things from the document:
+
+- **Steps**, in the order the document gives them, including steps done at the same time and questions a person must answer.
+- **The actions the steps call.** Buzz uses the actions your team already has where they fit, and proposes new ones where they do not. A new action has a name, inputs and outputs. It has no code.
+- **Use rules** the text states, such as "only one batch may use the kettle at a time". These become resources in the draft's environment.
+
+Buzz does not read drawings, photographs or scanned pages. It does not write script code. It does not place steps that acquire or release a resource. It changes nothing in your libraries until you press **Create draft**.
+
+The result is an ordinary Draft workflow. Buzz can misread a document, so check every step against the source before anyone runs it.
+
+### Is Buzz Switched On?
+
+Buzz is there only when your administrator has set it up. If a workflow library's menu has no **Draft with Buzz…** entry, Buzz is not switched on for this Designer. The setup steps are in `DOCKER-README.md`, section "Buzz (optional)".
+
+### Starting a Draft
+
+1. In the Library Sidebar, open the **Workflows** tab.
+2. Open the menu of the workflow library the draft should go into and choose **Draft with Buzz…**.
+3. Choose the PDF. It may be up to 25 MB and 100 pages, and it must hold real text: a scan with no text layer cannot be read.
+4. Check the draft name. It starts as the file's name.
+5. Press **Start**.
+
+![The Draft with Buzz dialog](/help-images/20-buzz-start.png)
+
+You need the right to create workflows in that library, and the right to create environment and action libraries in its team, because Buzz puts new actions and the draft's environment in libraries of their own.
+
+### While Buzz Works
+
+The job page lists the stages Buzz goes through:
+
+| Stage                 | What Buzz is doing                                                        |
+| --------------------- | ------------------------------------------------------------------------- |
+| Reading the PDF       | Taking the text out of the file and splitting it into sections            |
+| Sorting sections      | Deciding which sections describe the procedure, and what the others hold  |
+| Reading steps         | Finding the steps in the procedure sections                               |
+| Working out the order | Finding steps done at the same time and questions with a Yes or No answer |
+| Choosing actions      | Matching each step to one of your actions, or proposing a new one         |
+| Looking for use rules | Finding rules about who may use what                                      |
+| Building the draft    | Putting the workflow, actions and environment together                    |
+
+![The job page while Buzz works](/help-images/20-buzz-progress.png)
+
+How long it takes depends on the machine Buzz runs on. A five-page document takes a few minutes on a machine with a graphics card, and can take over 30 minutes without one. Buzz works on one job at a time; a job that is **Waiting** starts when the one before it ends.
+
+You do not have to stay on the page. The **Buzz drafts** button above the library list opens the list of your jobs, where you can open or delete each one. An administrator also sees an **All jobs** tab that shows who started each job, when, the file's name and its status. It does not show the document or the draft.
+
+- **Cancel** stops the job. A running job shows **Cancelling** until the model has answered the question it is on.
+- **Run again** on a job that failed or was cancelled starts it again. Classes you gave to sections are kept.
+
+### Reviewing the Draft
+
+When Buzz has finished, the job page becomes the review.
+
+![The review: the document on the left, the steps on the right](/help-images/20-buzz-review.png)
+
+**The document** is on the left, section by section. Each section has a class: **Procedure**, **Equipment**, **Rules** or **Background**. Buzz reads steps only from Procedure sections. If Buzz sorted a section wrongly, change its class and press **Read again**. Buzz then reads the document again from that point, and tells you first how many of your changes that will discard.
+
+**The Steps tab** lists the steps in order. Select a step to see the words it came from marked in the document. A step can carry a mark:
+
+| Mark                          | What it means                                                   | What to do                                            |
+| ----------------------------- | --------------------------------------------------------------- | ----------------------------------------------------- |
+| Check wording                 | The step's words were not found exactly in the document         | Compare the step with the source                      |
+| Value not placed              | The text gives a value that has no matching input on the action | Add the input to the action, or set the value by hand |
+| Action guessed from the verb  | No action fitted, so Buzz named a new one after the step's verb | Choose another action, or keep the new one            |
+| Could not read: write by hand | Buzz could not turn this part of the text into steps            | Write the steps yourself after the draft is created   |
+
+A line starting **Asks:** shows a question the operator answers with Yes or No. "No asks again." means the question comes back until the answer is Yes. "No skips this step." means the step is left out on No. A line starting **At the same time as:** names the step this one runs beside.
+
+If you see "Buzz could not work out the order of these steps. They are in the order written.", the steps are in document order and you arrange any parallel work yourself in the editor.
+
+To change the action a step calls, pick another one in the step's action list.
+
+### Actions, Resources and Not Read
+
+![The Actions tab](/help-images/20-buzz-actions.png)
+
+**The Actions tab** lists every action the draft calls. An action from your libraries shows the library it lives in and is used as it is. A **New** action is one Buzz proposes:
+
+- **Rename** gives it another name. Every step that calls it follows.
+- **Merge into…** replaces it with another action of the draft. Its steps then call that action.
+- "Renamed: the name was taken" means the name Buzz first chose already belongs to another action, so Buzz changed it.
+- "Check the inputs and outputs" means Buzz was not sure of the action's inputs and outputs.
+
+New actions go into a new action library, and the draft gets a new environment, both named `Buzz - <draft name> (…)`. Move the actions to your standard libraries when you are satisfied with them.
+
+**The Resources tab** lists the use rules Buzz found, each with the sentence it came from. Clear **Keep** on a rule you do not want; it stays in the list so that you can keep it again.
+
+**The Not read tab** lists the parts of the document Buzz did not turn into steps, and why. Read it once: anything that belongs in the procedure and appears here must be added by hand.
+
+### Creating the Draft
+
+Press **Create draft**. Designer imports the workflow, its new actions and its environment, and opens the workflow in the editor as a Draft. From there it is an ordinary workflow: edit it, save it, and take it through review like any other.
+
+- If the document holds more than one procedure, each has its own **Create draft** and becomes its own workflow.
+- "This draft was already created." means the workflow is already in the library. **Open it** takes you there. If you delete that workflow, you can create it again.
+- "The draft was not created" lists what stopped the import. Nothing was changed. Correct the review, or ask your administrator if the message is about rights.
+- "Buzz could not build a draft of this procedure." means the steps Buzz found did not make a valid workflow. Change the classes of the sections and press **Read again**, or write the workflow by hand.
+
+### Settings for Administrators
+
+Open **Administration** with the gear in the top bar and select the **Buzz** tab. The tab is there only when Buzz is set up. Nothing has to be restarted: a change applies to the next job that starts, and a running job finishes with the settings it started with.
+
+| Setting                    | What it does                                                                                 |
+| -------------------------- | -------------------------------------------------------------------------------------------- |
+| Model server URL           | Where Buzz sends the text of every document. Keep it on your own network                     |
+| Model                      | The name of the model on that server                                                         |
+| API key                    | Only if the server needs one. It is never shown again after you save it                      |
+| Reasoning                  | How long the model thinks before it answers. More is slower                                  |
+| Words per question         | The most words given to the model at once, from 50 to 2000. Fewer is more careful and slower |
+| Longest wait for an answer | In minutes, from 1 to 1440                                                                   |
+| Wait before a retry        | In seconds, from 1 to 300                                                                    |
+| Keep finished jobs         | In days, from 1 to 3650. Older jobs and their documents are deleted                          |
+
+- **Test connection** asks the model one question with the values on the screen, before you save them. The question holds nothing from any document.
+- **Save** stores the settings with Buzz. If you change the server's address, enter the key again: the old key is not sent to the new address.
+- If you leave the tab with unsaved changes, Designer asks whether to save them.
+- **Reset to defaults** removes the saved settings and key and goes back to those Buzz was installed with.
+
+The model server that comes with Buzz cannot download a model by itself. If **Test connection** says it does not have the model, the tab shows the command to run once.
+
+### Privacy
+
+- Buzz sends the document only to the model server your administrator chose.
+- Buzz keeps the document with the job for 7 days after the job ends, unless your administrator changed that. Deleting the job removes the document at once.
+- Only you can open your jobs.
+- Buzz's log holds who started a job, when, the file's name and size. It never holds text from the document.

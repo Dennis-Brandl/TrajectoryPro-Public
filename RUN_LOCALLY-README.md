@@ -336,6 +336,48 @@ ACTIONS_ALLOWED_ORIGINS=http://192.168.1.50:5176,http://192.168.1.50:5180
 
 In the Tester, connect to `http://192.168.1.50:3002`. Requests still need `<ACTIONS_KEY>`.
 
+## Buzz (optional)
+
+Buzz is an add-on to Mission Designer that reads the text of a PDF procedure and drafts a workflow for an author to check. Skip this part and Designer runs without it.
+
+Buzz needs a model server on your own machine or network. These steps use [Ollama](https://ollama.com), version 0.40 or later, with a model of about 6.6 GB. A graphics card with 8 GB makes it much faster; it also works without one.
+
+1. Install Ollama and start it with a context length of 8192. With a smaller setting Ollama cuts the text short and Buzz misses steps.
+
+   ```bash
+   OLLAMA_CONTEXT_LENGTH=8192 ollama serve
+   # PowerShell: $env:OLLAMA_CONTEXT_LENGTH = 8192; ollama serve
+   ```
+
+   If Ollama already runs as a background app, set `OLLAMA_CONTEXT_LENGTH=8192` as an environment variable for your user and restart Ollama.
+
+2. Download the model once:
+
+   ```bash
+   ollama pull qwen3.5:9b
+   ```
+
+3. Buzz and Designer share a secret of at least 32 letters and digits. If `MissionDesigner/.env` already has a `BUZZ_SHARED_SECRET` line (`scripts/setup-secrets.sh` writes one for the Docker setup), use that value. If not, choose one. Start Buzz with it, in its own terminal:
+
+   ```bash
+   cd MissionBuzz && npm install
+   BUZZ_SHARED_SECRET=your-secret-of-at-least-32-characters npm run serve
+   # PowerShell: $env:BUZZ_SHARED_SECRET = 'your-secret-of-at-least-32-characters'; npm run serve
+   ```
+
+   It answers with `Buzz is listening on 127.0.0.1:8787`.
+
+4. Make sure `MissionDesigner/.env` has these two lines, then restart the Mission Designer API. Keep one `BUZZ_SHARED_SECRET` line only: if the file already has one, add just the `BUZZ_URL` line.
+
+   ```
+   BUZZ_URL=http://127.0.0.1:8787
+   BUZZ_SHARED_SECRET=your-secret-of-at-least-32-characters
+   ```
+
+In Designer, each workflow library's menu on the **Workflows** tab now has a **Draft with Buzz…** entry. Help section 20 in Designer tells authors how to use it. An administrator changes the model server and Buzz's other settings in Designer, under **Administration → Buzz**. They are also listed in [`MissionBuzz/README.md`](MissionBuzz/README.md), and the Docker setup is in [`DOCKER-README.md`](DOCKER-README.md) under **Buzz (optional)**.
+
+Buzz listens on `127.0.0.1` only, and only Designer's server calls it. Leave it that way: other devices on your network use Buzz through Designer.
+
 ## Troubleshooting
 
 | What you see | Likely cause | Fix |

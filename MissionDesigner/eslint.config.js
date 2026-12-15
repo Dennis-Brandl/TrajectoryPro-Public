@@ -27,6 +27,7 @@ export default tseslint.config(
     // this — typescript-eslint turns `no-undef` off for them.
     files: [
       'scripts/**/*.{js,mjs,cjs}',
+      'e2e/support/**/*.mjs',
       'packages/*/scripts/**/*.{js,mjs,cjs}',
       'eslint-rules/**/*.js',
       'eslint.config.js',

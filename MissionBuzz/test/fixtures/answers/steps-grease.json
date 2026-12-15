@@ -1,0 +1,253 @@
+{
+ "source": "Recorded answers of qwen3.5:9b (2026-12-14 spike) for the Quick Release Grease recipe in Lynn W. Craig's S88 training memo.",
+ "procedure": "Quick Release Grease",
+ "paragraphs": [
+  "Put a heel charge of 20% of RM6 in the reactor and heat it to 105°C. Add five grams of SuperCat and agitate at high speed at least 15 minutes. Add a solution of 40% RM2 and 20% RM4 at the fastest rate possible consistent with holding the temperature above 100°C. Agitation should be adjusted during the addition to just barely keep a vortex around the agitator shaft.",
+  "Once the addition is complete, rinse the feed piping with a 5% charge of RM6 and raise the temperature of the product in the reactor to 135°C +/- 3°C and hold for 57 minutes. Keep agitation slow enough so that no vortex is visible. Empty the steam jacket and allow the product to cool naturally until the temperature drops below 100°C.",
+  "Transfer the reactor contents to a clean tank and start agitation. Rinse the reactor and all piping with a 5% charge of RM6. Once all rinses are complete, add 10% of RM6 along with 25 grams of SuperCat2 and continue agitation until the temperature of the product is below 75°C, but for a minimum of one hour. The product can then be sampled and transferred if the lab OK's the product."
+ ],
+ "answers": [
+  {
+   "steps": [
+    {
+     "source_quote": "Put a heel charge of 20% of RM6 in the reactor and heat it to 105°C.",
+     "verb": "charge",
+     "summary": "Charge RM6 heel",
+     "equipment": "reactor",
+     "materials": [
+      {
+       "name": "RM6",
+       "amount": "20%"
+      }
+     ],
+     "parameters": [
+      {
+       "name": "temperature",
+       "value": "105°C"
+      }
+     ],
+     "ends_when": "temperature 105°C",
+     "only_if": ""
+    },
+    {
+     "source_quote": "Add five grams of SuperCat and agitate at high speed at least 15 minutes.",
+     "verb": "add",
+     "summary": "Add SuperCat",
+     "equipment": "",
+     "materials": [
+      {
+       "name": "SuperCat",
+       "amount": "five grams"
+      }
+     ],
+     "parameters": [
+      {
+       "name": "speed",
+       "value": "high"
+      },
+      {
+       "name": "time",
+       "value": "at least 15 minutes"
+      }
+     ],
+     "ends_when": "at least 15 minutes",
+     "only_if": ""
+    },
+    {
+     "source_quote": "Add a solution of 40% RM2 and 20% RM4 at the fastest rate possible consistent with holding the temperature above 100°C.",
+     "verb": "add",
+     "summary": "Add RM2/RM4 solution",
+     "equipment": "",
+     "materials": [
+      {
+       "name": "RM2",
+       "amount": "40%"
+      },
+      {
+       "name": "RM4",
+       "amount": "20%"
+      }
+     ],
+     "parameters": [
+      {
+       "name": "temperature",
+       "value": "above 100°C"
+      }
+     ],
+     "ends_when": "temperature above 100°C",
+     "only_if": ""
+    },
+    {
+     "source_quote": "Agitation should be adjusted during the addition to just barely keep a vortex around the agitator shaft.",
+     "verb": "adjust",
+     "summary": "Adjust agitation",
+     "equipment": "agitator shaft",
+     "materials": [],
+     "parameters": [
+      {
+       "name": "vortex condition",
+       "value": "just barely"
+      }
+     ],
+     "ends_when": "",
+     "only_if": ""
+    }
+   ]
+  },
+  {
+   "steps": [
+    {
+     "source_quote": "rinse the feed piping with a 5% charge of RM6",
+     "verb": "rinse",
+     "summary": "Rinse feed piping with RM6",
+     "equipment": "feed piping",
+     "materials": [
+      {
+       "name": "RM6",
+       "amount": "5%"
+      }
+     ],
+     "parameters": [],
+     "ends_when": "",
+     "only_if": ""
+    },
+    {
+     "source_quote": "raise the temperature of the product in the reactor to 135°C +/- 3°C and hold for 57 minutes",
+     "verb": "heat",
+     "summary": "Heat product to 135°C",
+     "equipment": "reactor",
+     "materials": [],
+     "parameters": [
+      {
+       "name": "temperature",
+       "value": "135°C +/- 3°C"
+      },
+      {
+       "name": "time",
+       "value": "57 minutes"
+      }
+     ],
+     "ends_when": "hold for 57 minutes",
+     "only_if": ""
+    },
+    {
+     "source_quote": "Keep agitation slow enough so that no vortex is visible",
+     "verb": "agitate",
+     "summary": "Agitate slowly",
+     "equipment": "reactor",
+     "materials": [],
+     "parameters": [
+      {
+       "name": "agitation speed",
+       "value": "slow enough so that no vortex is visible"
+      }
+     ],
+     "ends_when": "",
+     "only_if": ""
+    },
+    {
+     "source_quote": "Empty the steam jacket and allow the product to cool naturally until the temperature drops below 100°C",
+     "verb": "cool",
+     "summary": "Cool product naturally",
+     "equipment": "reactor",
+     "materials": [],
+     "parameters": [
+      {
+       "name": "temperature",
+       "value": "below 100°C"
+      }
+     ],
+     "ends_when": "temperature drops below 100°C",
+     "only_if": ""
+    }
+   ]
+  },
+  {
+   "steps": [
+    {
+     "source_quote": "Transfer the reactor contents to a clean tank",
+     "verb": "transfer",
+     "summary": "Transfer reactor contents to clean tank",
+     "equipment": "clean tank",
+     "materials": [],
+     "parameters": [],
+     "ends_when": "",
+     "only_if": ""
+    },
+    {
+     "source_quote": "start agitation",
+     "verb": "agitate",
+     "summary": "Start agitation",
+     "equipment": "clean tank",
+     "materials": [],
+     "parameters": [],
+     "ends_when": "",
+     "only_if": ""
+    },
+    {
+     "source_quote": "Rinse the reactor and all piping with a 5% charge of RM6",
+     "verb": "rinse",
+     "summary": "Rinse reactor and piping with RM6",
+     "equipment": "reactor, piping",
+     "materials": [
+      {
+       "name": "RM6",
+       "amount": "5%"
+      }
+     ],
+     "parameters": [],
+     "ends_when": "",
+     "only_if": ""
+    },
+    {
+     "source_quote": "add 10% of RM6 along with 25 grams of SuperCat2",
+     "verb": "add",
+     "summary": "Add RM6 and SuperCat2",
+     "equipment": "",
+     "materials": [
+      {
+       "name": "RM6",
+       "amount": "10%"
+      },
+      {
+       "name": "SuperCat2",
+       "amount": "25 grams"
+      }
+     ],
+     "parameters": [],
+     "ends_when": "",
+     "only_if": ""
+    },
+    {
+     "source_quote": "continue agitation until the temperature of the product is below 75°C, but for a minimum of one hour",
+     "verb": "agitate",
+     "summary": "Agitate until temp below 75C and min 1 hour",
+     "equipment": "",
+     "materials": [],
+     "parameters": [
+      {
+       "name": "temperature",
+       "value": "below 75°C"
+      },
+      {
+       "name": "time",
+       "value": "minimum of one hour"
+      }
+     ],
+     "ends_when": "temperature below 75°C, but for a minimum of one hour",
+     "only_if": ""
+    },
+    {
+     "source_quote": "The product can then be sampled and transferred if the lab OK's the product",
+     "verb": "sample",
+     "summary": "Sample product",
+     "equipment": "",
+     "materials": [],
+     "parameters": [],
+     "ends_when": "lab OK's the product",
+     "only_if": "lab OK's the product"
+    }
+   ]
+  }
+ ]
+}

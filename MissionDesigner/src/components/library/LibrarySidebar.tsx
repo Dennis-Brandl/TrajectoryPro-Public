@@ -36,6 +36,7 @@ import { useLibraryImport, type ConflictDialogState, type WarningsDialogState } 
 import { usePrincipal, principalHasRightInAnyTeam } from '@/stores/principalStore'
 import { categoryForEntityType } from '@/lib/lifecycle'
 import type { EntityType } from '@/types/library'
+import { BuzzDraftsButton } from '@/components/buzz/BuzzDraftsButton'
 
 const PANE_TITLES: Record<EntityType, string> = {
   workflow: 'Workflows',
@@ -172,7 +173,7 @@ export function LibrarySidebar({ width, collapsed }: LibrarySidebarProps) {
             </div>
 
             {/* Export/Import toolbar */}
-            <div className="p-2 border-b border-border flex gap-2">
+            <div className="p-2 border-b border-border flex flex-wrap gap-2">
               <ExportMenu
                 mode="library"
                 onExportJSON={handleExportLibrary}
@@ -203,6 +204,7 @@ export function LibrarySidebar({ width, collapsed }: LibrarySidebarProps) {
                   }}
                 />
               )}
+              {principal?.buzz && activeEntityType === 'workflow' && <BuzzDraftsButton />}
             </div>
 
             {/* Error banner (dismissible) */}

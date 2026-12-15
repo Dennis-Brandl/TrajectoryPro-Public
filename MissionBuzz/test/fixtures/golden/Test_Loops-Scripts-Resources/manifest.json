@@ -1,0 +1,77 @@
+{
+  "packageVersion": "1.0",
+  "workflowName": "Test Loops-Scripts-Resources",
+  "environmentLibraries": [],
+  "actionLibraries": [],
+  "createdAt": "2026-11-02T19:27:47.999Z",
+  "files": [
+    {
+      "path": "Test_Loops-Scripts-Resources.WFmaster",
+      "type": "workflow"
+    },
+    {
+      "path": "images/308286579867123713-Acquire Resources.jpg",
+      "type": "image"
+    },
+    {
+      "path": "images/308287046760267777-Now its your turn.jpg",
+      "type": "image"
+    },
+    {
+      "path": "images/308289865236086785-Count to 5 Coloring.jpg",
+      "type": "image"
+    },
+    {
+      "path": "images/308290139543568385-Counting Numbers.jpg",
+      "type": "image"
+    },
+    {
+      "path": "images/309036662308995073-Release Me.jpg",
+      "type": "image"
+    },
+    {
+      "path": "images/309037344298631169-Release Me.png",
+      "type": "image"
+    },
+    {
+      "path": "images/309037548661899265-Whats in a name.png",
+      "type": "image"
+    },
+    {
+      "path": "images/309035791760228353-Time and Tide wait for no one.png",
+      "type": "image"
+    },
+    {
+      "path": "images/308286579867123713-Acquire Resources.jpg",
+      "type": "image"
+    },
+    {
+      "path": "images/308287046760267777-Now its your turn.jpg",
+      "type": "image"
+    },
+    {
+      "path": "images/308289865236086785-Count to 5 Coloring.jpg",
+      "type": "image"
+    },
+    {
+      "path": "images/308290139543568385-Counting Numbers.jpg",
+      "type": "image"
+    },
+    {
+      "path": "images/309036662308995073-Release Me.jpg",
+      "type": "image"
+    },
+    {
+      "path": "images/309037344298631169-Release Me.png",
+      "type": "image"
+    },
+    {
+      "path": "images/309037548661899265-Whats in a name.png",
+      "type": "image"
+    },
+    {
+      "path": "images/309035791760228353-Time and Tide wait for no one.png",
+      "type": "image"
+    }
+  ]
+}

@@ -20,6 +20,7 @@ import { toast } from 'sonner'
 import { Loader2, Save, X } from 'lucide-react'
 import { Button } from '@mission/ui'
 import { adminErrorMessage, getEsignatureRoles, putEsignatureRoles } from '@/lib/admin/adminClient'
+import { useUnsavedAdminTab } from './unsavedAdminTab'
 
 const MAX_NAME = 64
 const MAX_ROLES = 200
@@ -60,19 +61,25 @@ export function ESignatureRolesTab() {
 
   const remove = (name: string) => setDraft((d) => d.filter((r) => r !== name))
 
-  const handleSave = async () => {
+  /** Resolves with whether the changes were saved. */
+  const handleSave = async (): Promise<boolean> => {
+    if (saving) return false
     setSaving(true)
     try {
       const roles = await putEsignatureRoles(draft)
       setSaved(roles)
       setDraft(roles)
       toast.success('E-signature roles saved')
+      return true
     } catch (err) {
       toast.error(adminErrorMessage(err, 'Failed to save e-signature roles'))
+      return false
     } finally {
       setSaving(false)
     }
   }
+
+  useUnsavedAdminTab(dirty, handleSave)
 
   return (
     <div className="rounded-md border border-border bg-background p-4 space-y-3">
@@ -80,7 +87,7 @@ export function ESignatureRolesTab() {
         <h3 className="text-sm font-semibold text-foreground">E-Signature Roles</h3>
         <div className="flex items-center gap-3">
           {dirty && <span className="text-xs text-amber-600 dark:text-amber-400">Unsaved changes</span>}
-          <Button size="sm" onClick={handleSave} disabled={!dirty || saving}>
+          <Button size="sm" onClick={() => void handleSave()} disabled={!dirty || saving}>
             {saving ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Save className="h-4 w-4 mr-2" />}
             Save
           </Button>

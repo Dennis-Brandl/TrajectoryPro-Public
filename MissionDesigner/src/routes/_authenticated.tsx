@@ -12,6 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+import { mayLeaveAdminTab } from '@/components/admin/unsavedAdminTab'
 import { createFileRoute, Outlet, redirect, useNavigate, useRouter, useRouterState } from '@tanstack/react-router'
 import { authClient, signOut } from '@/lib/auth-client'
 import { AppHeader } from '@mission/ui'
@@ -116,6 +117,7 @@ export function AuthenticatedLayout() {
   }
 
   const handleLogout = async () => {
+    if (!(await mayLeaveAdminTab())) return
     // Drain pending specs AND libraries before deciding whether to prompt: a
     // failed save, or one still in flight, shows the unsaved dialog instead of
     // signing out. The browser-close (beforeunload) guard remains as the final
@@ -145,7 +147,7 @@ export function AuthenticatedLayout() {
           tools={<HeaderToolsSlot start={import.meta.env.DEV ? <DebugPanel /> : null} />}
           theme={theme}
           onToggleTheme={toggleTheme}
-          onOpenSettings={isAdmin ? () => navigate({ to: '/admin' }) : undefined}
+          onOpenSettings={isAdmin ? () => pathname !== '/admin' && navigate({ to: '/admin' }) : undefined}
           settingsActive={pathname === '/admin' || pathname.startsWith('/admin/')}
           userName={user?.name || user?.email || ''}
           onSignOut={() => void handleLogout()}

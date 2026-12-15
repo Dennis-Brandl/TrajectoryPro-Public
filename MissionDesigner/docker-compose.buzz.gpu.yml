@@ -1,0 +1,15 @@
+# Optional, with docker-compose.buzz.yml: give the bundled model server an NVIDIA graphics card.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.buzz.yml -f docker-compose.buzz.gpu.yml up --build -d
+#
+# Needs the NVIDIA Container Toolkit (Linux) or Docker Desktop with GPU support (Windows).
+
+services:
+  buzz-ollama:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

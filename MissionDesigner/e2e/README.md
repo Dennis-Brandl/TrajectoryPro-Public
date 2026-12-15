@@ -36,6 +36,15 @@ Run from the repo root.
 - **Fresh DB per run.** `playwright.config.ts` sets the Postgres `DATABASE_URL` for both the server child and the test-runner process (so `db.ts` reads the same DB the server writes) and `reuseExistingServer: false`. The webServer command runs `scripts/e2e-reset-db.mjs` first — it frees the e2e ports and resets the database with `DROP SCHEMA public CASCADE; CREATE SCHEMA public;`, so every run starts from an empty schema that the app re-bootstraps (tables + triggers) on boot. `e2e/.auth/` is gitignored.
 - **No manual dev server needed.** Playwright boots `npm run dev:all` itself (build tokens + help → `scripts/dev-start.mjs`).
 
+## Buzz (the document-to-draft add-on)
+
+`e2e/buzz.spec.ts` drives Buzz from a PDF to an open Draft workflow. Playwright starts a second web server for it, `e2e/support/start-buzz.mjs`, which runs:
+
+- the **real Buzz service** from `../MissionBuzz` on `127.0.0.1:8792`, with a data folder under the system temp folder that is removed afterwards, and
+- a **fake model** (`e2e/support/fake-model.mjs`) on `127.0.0.1:8793`: a tiny OpenAI-compatible server with fixed answers for `MissionBuzz/test/fixtures/simple.pdf`. No real model is needed and no document leaves the machine.
+
+The API server gets `BUZZ_URL` and `BUZZ_SHARED_SECRET` for the run, so every spec runs with Buzz switched on. Requirements: `npm install` done in `../MissionBuzz`, and ports 8792 and 8793 free. In a checkout without `../MissionBuzz` the spec skips itself and the other specs run as before. The fake model's answers mirror `MissionBuzz/test/simple-script.ts`; change the two together.
+
 ## Bootstrap (globalSetup)
 
 An empty DB boots the app to the first-run `/setup` flow. `e2e/global-setup.ts` runs once before all specs and drives that flow over the API:

@@ -141,5 +141,46 @@ head -c "$(wc -c < "$t/orig")" "$t/tree/.env" | cmp -s - "$t/orig" || ok=0
 [ "$(cat "$t/rc")" = 0 ] || ok=0
 [ $ok = 1 ] && pass "h empty and short values warn only" || fail "h empty and short values warn only" "$(cat "$t/out")"
 
+# (i) Buzz shared secret: fresh tree, Designer file only
+t=$(new_tree i)
+run_script "$t"
+ok=1
+v=$(val "$t/tree/MissionDesigner/.env" BUZZ_SHARED_SECRET)
+[ "${#v}" = 48 ] || ok=0
+case $v in *[!A-Za-z0-9]*) ok=0 ;; esac
+[ "$(grep -c '^BUZZ_SHARED_SECRET=' "$t/tree/MissionDesigner/.env")" = 1 ] || ok=0
+grep -q '^MissionDesigner/\.env: added POSTGRES_PASSWORD BUZZ_SHARED_SECRET$' "$t/out" || ok=0
+[ $ok = 1 ] && pass "i Buzz secret on a fresh tree" || fail "i Buzz secret on a fresh tree" "$(cat "$t/out")"
+ok=1
+for f in .env MissionAutopilot/.env mission-control-db/.env; do
+  grep -q '^BUZZ_SHARED_SECRET=' "$t/tree/$f" && ok=0
+done
+[ $ok = 1 ] && pass "i2 Buzz secret only in the Designer file" || fail "i2 Buzz secret only in the Designer file" "found elsewhere"
+
+# (j) Buzz shared secret added to an existing Designer file; second run changes nothing
+t=$(new_tree j)
+printf 'POSTGRES_PASSWORD=keepme\nALLOWED_ORIGINS=http://x\n' > "$t/tree/MissionDesigner/.env"
+cp "$t/tree/MissionDesigner/.env" "$t/orig"
+run_script "$t"
+ok=1
+head -c "$(wc -c < "$t/orig")" "$t/tree/MissionDesigner/.env" | cmp -s - "$t/orig" || ok=0
+v=$(val "$t/tree/MissionDesigner/.env" BUZZ_SHARED_SECRET)
+[ "${#v}" = 48 ] || ok=0
+cp "$t/tree/MissionDesigner/.env" "$t/after1"
+run_script "$t"
+cmp -s "$t/tree/MissionDesigner/.env" "$t/after1" || ok=0
+grep -q '^MissionDesigner/\.env: nothing to add$' "$t/out" || ok=0
+[ $ok = 1 ] && pass "j Buzz secret added beside existing lines, once" || fail "j Buzz secret added beside existing lines, once" "$(cat "$t/out")"
+
+# (k) a short Buzz secret is left alone with a warning
+t=$(new_tree k)
+printf 'POSTGRES_PASSWORD=keepme\nBUZZ_SHARED_SECRET=short\n' > "$t/tree/MissionDesigner/.env"
+cp "$t/tree/MissionDesigner/.env" "$t/orig"
+run_script "$t"
+ok=1
+cmp -s "$t/tree/MissionDesigner/.env" "$t/orig" || ok=0
+grep -q '^MissionDesigner/\.env: BUZZ_SHARED_SECRET is shorter than 32 characters; replace it or delete the line, then run this script again\.$' "$t/out" || ok=0
+[ $ok = 1 ] && pass "k short Buzz secret warns only" || fail "k short Buzz secret warns only" "$(cat "$t/out")"
+
 [ "$FAILS" = 0 ] || { echo "$FAILS failed"; exit 1; }
 echo "all passed"

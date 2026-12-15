@@ -31,6 +31,8 @@ export interface MePrincipal {
   editLockedStates?: string[]
   /** Display name from /me (Phase 5d slice 2). Optional/nullable: absent on minimal test fixtures. */
   name?: string | null
+  /** Whether the optional Buzz add-on is set up on this server. Absent or false: the client shows nothing of Buzz. */
+  buzz?: boolean
 }
 
 export class ApiError extends Error {

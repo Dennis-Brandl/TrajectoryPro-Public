@@ -1,0 +1,742 @@
+{
+ "source": "Recorded answers of qwen3.5:9b (2026-12-14 spike) for the three recipes in Lynn W. Craig's S88 training memo: the steps it listed and the actions it mapped them to.",
+ "steps": [
+  {
+   "source_quote": "Put a heel charge of 20% of RM6 in the reactor and heat it to 105°C.",
+   "verb": "charge",
+   "summary": "Charge RM6 heel",
+   "equipment": "reactor",
+   "materials": [
+    {
+     "name": "RM6",
+     "amount": "20%"
+    }
+   ],
+   "parameters": [
+    {
+     "name": "temperature",
+     "value": "105°C"
+    }
+   ],
+   "ends_when": "temperature 105°C",
+   "only_if": "",
+   "procedure": "Quick Release Grease"
+  },
+  {
+   "source_quote": "Add five grams of SuperCat and agitate at high speed at least 15 minutes.",
+   "verb": "add",
+   "summary": "Add SuperCat",
+   "equipment": "",
+   "materials": [
+    {
+     "name": "SuperCat",
+     "amount": "five grams"
+    }
+   ],
+   "parameters": [
+    {
+     "name": "speed",
+     "value": "high"
+    },
+    {
+     "name": "time",
+     "value": "at least 15 minutes"
+    }
+   ],
+   "ends_when": "at least 15 minutes",
+   "only_if": "",
+   "procedure": "Quick Release Grease"
+  },
+  {
+   "source_quote": "Add a solution of 40% RM2 and 20% RM4 at the fastest rate possible consistent with holding the temperature above 100°C.",
+   "verb": "add",
+   "summary": "Add RM2/RM4 solution",
+   "equipment": "",
+   "materials": [
+    {
+     "name": "RM2",
+     "amount": "40%"
+    },
+    {
+     "name": "RM4",
+     "amount": "20%"
+    }
+   ],
+   "parameters": [
+    {
+     "name": "temperature",
+     "value": "above 100°C"
+    }
+   ],
+   "ends_when": "temperature above 100°C",
+   "only_if": "",
+   "procedure": "Quick Release Grease"
+  },
+  {
+   "source_quote": "Agitation should be adjusted during the addition to just barely keep a vortex around the agitator shaft.",
+   "verb": "adjust",
+   "summary": "Adjust agitation",
+   "equipment": "agitator shaft",
+   "materials": [],
+   "parameters": [
+    {
+     "name": "vortex condition",
+     "value": "just barely"
+    }
+   ],
+   "ends_when": "",
+   "only_if": "",
+   "procedure": "Quick Release Grease"
+  },
+  {
+   "source_quote": "rinse the feed piping with a 5% charge of RM6",
+   "verb": "rinse",
+   "summary": "Rinse feed piping with RM6",
+   "equipment": "feed piping",
+   "materials": [
+    {
+     "name": "RM6",
+     "amount": "5%"
+    }
+   ],
+   "parameters": [],
+   "ends_when": "",
+   "only_if": "",
+   "procedure": "Quick Release Grease"
+  },
+  {
+   "source_quote": "raise the temperature of the product in the reactor to 135°C +/- 3°C and hold for 57 minutes",
+   "verb": "heat",
+   "summary": "Heat product to 135°C",
+   "equipment": "reactor",
+   "materials": [],
+   "parameters": [
+    {
+     "name": "temperature",
+     "value": "135°C +/- 3°C"
+    },
+    {
+     "name": "time",
+     "value": "57 minutes"
+    }
+   ],
+   "ends_when": "hold for 57 minutes",
+   "only_if": "",
+   "procedure": "Quick Release Grease"
+  },
+  {
+   "source_quote": "Keep agitation slow enough so that no vortex is visible",
+   "verb": "agitate",
+   "summary": "Agitate slowly",
+   "equipment": "reactor",
+   "materials": [],
+   "parameters": [
+    {
+     "name": "agitation speed",
+     "value": "slow enough so that no vortex is visible"
+    }
+   ],
+   "ends_when": "",
+   "only_if": "",
+   "procedure": "Quick Release Grease"
+  },
+  {
+   "source_quote": "Empty the steam jacket and allow the product to cool naturally until the temperature drops below 100°C",
+   "verb": "cool",
+   "summary": "Cool product naturally",
+   "equipment": "reactor",
+   "materials": [],
+   "parameters": [
+    {
+     "name": "temperature",
+     "value": "below 100°C"
+    }
+   ],
+   "ends_when": "temperature drops below 100°C",
+   "only_if": "",
+   "procedure": "Quick Release Grease"
+  },
+  {
+   "source_quote": "Transfer the reactor contents to a clean tank",
+   "verb": "transfer",
+   "summary": "Transfer reactor contents to clean tank",
+   "equipment": "clean tank",
+   "materials": [],
+   "parameters": [],
+   "ends_when": "",
+   "only_if": "",
+   "procedure": "Quick Release Grease"
+  },
+  {
+   "source_quote": "start agitation",
+   "verb": "agitate",
+   "summary": "Start agitation",
+   "equipment": "clean tank",
+   "materials": [],
+   "parameters": [],
+   "ends_when": "",
+   "only_if": "",
+   "procedure": "Quick Release Grease"
+  },
+  {
+   "source_quote": "Rinse the reactor and all piping with a 5% charge of RM6",
+   "verb": "rinse",
+   "summary": "Rinse reactor and piping with RM6",
+   "equipment": "reactor, piping",
+   "materials": [
+    {
+     "name": "RM6",
+     "amount": "5%"
+    }
+   ],
+   "parameters": [],
+   "ends_when": "",
+   "only_if": "",
+   "procedure": "Quick Release Grease"
+  },
+  {
+   "source_quote": "add 10% of RM6 along with 25 grams of SuperCat2",
+   "verb": "add",
+   "summary": "Add RM6 and SuperCat2",
+   "equipment": "",
+   "materials": [
+    {
+     "name": "RM6",
+     "amount": "10%"
+    },
+    {
+     "name": "SuperCat2",
+     "amount": "25 grams"
+    }
+   ],
+   "parameters": [],
+   "ends_when": "",
+   "only_if": "",
+   "procedure": "Quick Release Grease"
+  },
+  {
+   "source_quote": "continue agitation until the temperature of the product is below 75°C, but for a minimum of one hour",
+   "verb": "agitate",
+   "summary": "Agitate until temp below 75C and min 1 hour",
+   "equipment": "",
+   "materials": [],
+   "parameters": [
+    {
+     "name": "temperature",
+     "value": "below 75°C"
+    },
+    {
+     "name": "time",
+     "value": "minimum of one hour"
+    }
+   ],
+   "ends_when": "temperature below 75°C, but for a minimum of one hour",
+   "only_if": "",
+   "procedure": "Quick Release Grease"
+  },
+  {
+   "source_quote": "The product can then be sampled and transferred if the lab OK's the product",
+   "verb": "sample",
+   "summary": "Sample product",
+   "equipment": "",
+   "materials": [],
+   "parameters": [],
+   "ends_when": "lab OK's the product",
+   "only_if": "lab OK's the product",
+   "procedure": "Quick Release Grease"
+  },
+  {
+   "source_quote": "Put a heel charge of 10% of RM3 in the reactor",
+   "verb": "charge",
+   "summary": "Charge RM3 heel",
+   "equipment": "reactor",
+   "materials": [
+    {
+     "name": "RM3",
+     "amount": "10%"
+    }
+   ],
+   "parameters": [],
+   "ends_when": "",
+   "only_if": "",
+   "procedure": "Velvet Rubber Coating Base"
+  },
+  {
+   "source_quote": "and add 1% of accelerator syrup",
+   "verb": "add",
+   "summary": "Add accelerator syrup",
+   "equipment": "reactor",
+   "materials": [
+    {
+     "name": "accelerator syrup",
+     "amount": "1%"
+    }
+   ],
+   "parameters": [],
+   "ends_when": "",
+   "only_if": "",
+   "procedure": "Velvet Rubber Coating Base"
+  },
+  {
+   "source_quote": "Heat the mixture to 122°C with rapid agitation",
+   "verb": "heat",
+   "summary": "Heat mixture",
+   "equipment": "reactor",
+   "materials": [],
+   "parameters": [
+    {
+     "name": "temperature",
+     "value": "122°C"
+    }
+   ],
+   "ends_when": "",
+   "only_if": "",
+   "procedure": "Velvet Rubber Coating Base"
+  },
+  {
+   "source_quote": "Start a feed of emulsion consisting of 30% RM5, 20% RM1, 34% RM6 and 1% Emulsifier#3",
+   "verb": "feed",
+   "summary": "Feed emulsion",
+   "equipment": "",
+   "materials": [
+    {
+     "name": "RM5",
+     "amount": "30%"
+    },
+    {
+     "name": "RM1",
+     "amount": "20%"
+    },
+    {
+     "name": "RM6",
+     "amount": "34%"
+    },
+    {
+     "name": "Emulsifier#3",
+     "amount": "1%"
+    }
+   ],
+   "parameters": [],
+   "ends_when": "",
+   "only_if": "",
+   "procedure": "Velvet Rubber Coating Base"
+  },
+  {
+   "source_quote": "Feed at a constant rate that will keep the temperature at 122°C throughout the feed",
+   "verb": "feed",
+   "summary": "Maintain temperature during feed",
+   "equipment": "",
+   "materials": [],
+   "parameters": [
+    {
+     "name": "temperature",
+     "value": "122°C"
+    }
+   ],
+   "ends_when": "",
+   "only_if": "",
+   "procedure": "Velvet Rubber Coating Base"
+  },
+  {
+   "source_quote": "The agitation should be set a maximum speed throughout the feed",
+   "verb": "set",
+   "summary": "Set agitation to max speed",
+   "equipment": "",
+   "materials": [],
+   "parameters": [
+    {
+     "name": "speed",
+     "value": "maximum"
+    }
+   ],
+   "ends_when": "",
+   "only_if": "",
+   "procedure": "Velvet Rubber Coating Base"
+  },
+  {
+   "source_quote": "Continue agitation for at least 15 minutes after the end of feed",
+   "verb": "agitate",
+   "summary": "Agitate post-feed",
+   "equipment": "",
+   "materials": [],
+   "parameters": [
+    {
+     "name": "time",
+     "value": "at least 15 minutes"
+    }
+   ],
+   "ends_when": "",
+   "only_if": "",
+   "procedure": "Velvet Rubber Coating Base"
+  },
+  {
+   "source_quote": "and then sample for lab release",
+   "verb": "sample",
+   "summary": "Sample for lab release",
+   "equipment": "",
+   "materials": [],
+   "parameters": [],
+   "ends_when": "",
+   "only_if": "",
+   "procedure": "Velvet Rubber Coating Base"
+  },
+  {
+   "source_quote": "After sampling, the material may be transferred to another vessel for convenience if desired.",
+   "verb": "transfer",
+   "summary": "Transfer material to another vessel",
+   "equipment": "",
+   "materials": [],
+   "parameters": [],
+   "ends_when": "",
+   "only_if": "if desired",
+   "procedure": "Velvet Rubber Coating Base"
+  },
+  {
+   "source_quote": "After the lab sample is tested and the lab has OK'd the batch, add 5% of RM 6 and stir it in well.",
+   "verb": "add",
+   "summary": "Add RM6 heel",
+   "equipment": "",
+   "materials": [
+    {
+     "name": "RM 6",
+     "amount": "5%"
+    }
+   ],
+   "parameters": [],
+   "ends_when": "",
+   "only_if": "After the lab sample is tested and the lab has OK'd the batch",
+   "procedure": "Velvet Rubber Coating Base"
+  },
+  {
+   "source_quote": "The final charge of RM6 may be used as a rinse of piping and equipment if desired.",
+   "verb": "rinse",
+   "summary": "Rinse piping and equipment with RM6",
+   "equipment": "piping and equipment",
+   "materials": [
+    {
+     "name": "RM6",
+     "amount": "final charge"
+    }
+   ],
+   "parameters": [],
+   "ends_when": "",
+   "only_if": "if desired",
+   "procedure": "Velvet Rubber Coating Base"
+  },
+  {
+   "source_quote": "Charge 40% RM 4 and start high-speed agitation.",
+   "verb": "charge",
+   "summary": "Charge 40% RM 4",
+   "equipment": "",
+   "materials": [
+    {
+     "name": "RM 4",
+     "amount": "40%"
+    }
+   ],
+   "parameters": [
+    {
+     "name": "agitation speed",
+     "value": "high-speed"
+    }
+   ],
+   "ends_when": "",
+   "only_if": "",
+   "procedure": "Baby Blue Bunting Bleach"
+  },
+  {
+   "source_quote": "Prepare the processing vessel for pressure operation.",
+   "verb": "prepare",
+   "summary": "Prepare vessel for pressure",
+   "equipment": "processing vessel",
+   "materials": [],
+   "parameters": [
+    {
+     "name": "operation type",
+     "value": "pressure"
+    }
+   ],
+   "ends_when": "",
+   "only_if": "",
+   "procedure": "Baby Blue Bunting Bleach"
+  },
+  {
+   "source_quote": "Add, at no more than 20 pounds per minute a suspension of 50% RM1 and 10% Bunting Bleach Buttons.",
+   "verb": "add",
+   "summary": "Add suspension of RM1 and Buttons",
+   "equipment": "",
+   "materials": [
+    {
+     "name": "RM1",
+     "amount": "50%"
+    },
+    {
+     "name": "Bunting Bleach Buttons",
+     "amount": "10%"
+    }
+   ],
+   "parameters": [
+    {
+     "name": "addition rate",
+     "value": "no more than 20 pounds per minute"
+    }
+   ],
+   "ends_when": "",
+   "only_if": "",
+   "procedure": "Baby Blue Bunting Bleach"
+  },
+  {
+   "source_quote": "Suspend feed if the pressure exceeds 35psi.",
+   "verb": "suspend",
+   "summary": "Suspend feed if high pressure",
+   "equipment": "",
+   "materials": [],
+   "parameters": [
+    {
+     "name": "pressure limit",
+     "value": "35psi"
+    }
+   ],
+   "ends_when": "pressure exceeds 35psi",
+   "only_if": "",
+   "procedure": "Baby Blue Bunting Bleach"
+  },
+  {
+   "source_quote": "After all of the suspension is in the reactor, flush piping with 10% RM5 and sample for lab release.",
+   "verb": "flush",
+   "summary": "Flush piping with RM5",
+   "equipment": "piping",
+   "materials": [
+    {
+     "name": "RM5",
+     "amount": "10%"
+    }
+   ],
+   "parameters": [],
+   "ends_when": "all of the suspension is in the reactor",
+   "only_if": "",
+   "procedure": "Baby Blue Bunting Bleach"
+  },
+  {
+   "source_quote": "sample for lab release.",
+   "verb": "sample",
+   "summary": "Sample for lab release",
+   "equipment": "",
+   "materials": [],
+   "parameters": [],
+   "ends_when": "",
+   "only_if": "",
+   "procedure": "Baby Blue Bunting Bleach"
+  },
+  {
+   "source_quote": "After the batch is complete, rinse with at least 20% RM6 at the highest temperature available.",
+   "verb": "rinse",
+   "summary": "Rinse with RM6",
+   "equipment": "",
+   "materials": [
+    {
+     "name": "RM6",
+     "amount": "at least 20%"
+    }
+   ],
+   "parameters": [
+    {
+     "name": "temperature",
+     "value": "highest temperature available"
+    }
+   ],
+   "ends_when": "",
+   "only_if": "batch is complete",
+   "procedure": "Baby Blue Bunting Bleach"
+  },
+  {
+   "source_quote": "Collect the rinse as waste solvent in special waste solvent drums.",
+   "verb": "collect",
+   "summary": "Collect rinse as waste",
+   "equipment": "special waste solvent drums",
+   "materials": [],
+   "parameters": [],
+   "ends_when": "",
+   "only_if": "",
+   "procedure": "Baby Blue Bunting Bleach"
+  }
+ ],
+ "answer": {
+  "actions": [
+   {
+    "name": "Charge",
+    "description": "Introduces raw materials, heels, or suspensions into a vessel."
+   },
+   {
+    "name": "Heat",
+    "description": "Raises the temperature of the product to a target value."
+   },
+   {
+    "name": "Cool",
+    "description": "Lowers the temperature of the product, either naturally or actively."
+   },
+   {
+    "name": "Agitate",
+    "description": "Mixes the contents at a specified speed or until a condition is met."
+   },
+   {
+    "name": "Transfer",
+    "description": "Moves material from one vessel to another."
+   },
+   {
+    "name": "Rinse",
+    "description": "Cleans piping, reactors, or equipment using a wash solvent."
+   },
+   {
+    "name": "Sample",
+    "description": "Takes a representative portion of the product for analysis."
+   },
+   {
+    "name": "Flush",
+    "description": "Clears lines or vessels using a specific fluid to prevent cross-contamination."
+   },
+   {
+    "name": "Collect",
+    "description": "Gathers waste streams or rinse water for disposal or recycling."
+   },
+   {
+    "name": "Prepare",
+    "description": "Sets up the vessel or system state (e.g., pressure, safety checks) before processing."
+   }
+  ],
+  "assignments": [
+   {
+    "step": 1,
+    "action": "Charge"
+   },
+   {
+    "step": 2,
+    "action": "Charge"
+   },
+   {
+    "step": 3,
+    "action": "Charge"
+   },
+   {
+    "step": 4,
+    "action": "Agitate"
+   },
+   {
+    "step": 5,
+    "action": "Rinse"
+   },
+   {
+    "step": 6,
+    "action": "Heat"
+   },
+   {
+    "step": 7,
+    "action": "Agitate"
+   },
+   {
+    "step": 8,
+    "action": "Cool"
+   },
+   {
+    "step": 9,
+    "action": "Transfer"
+   },
+   {
+    "step": 10,
+    "action": "Agitate"
+   },
+   {
+    "step": 11,
+    "action": "Rinse"
+   },
+   {
+    "step": 12,
+    "action": "Charge"
+   },
+   {
+    "step": 13,
+    "action": "Agitate"
+   },
+   {
+    "step": 14,
+    "action": "Sample"
+   },
+   {
+    "step": 15,
+    "action": "Charge"
+   },
+   {
+    "step": 16,
+    "action": "Charge"
+   },
+   {
+    "step": 17,
+    "action": "Heat"
+   },
+   {
+    "step": 18,
+    "action": "Agitate"
+   },
+   {
+    "step": 19,
+    "action": "Agitate"
+   },
+   {
+    "step": 20,
+    "action": "Agitate"
+   },
+   {
+    "step": 21,
+    "action": "Agitate"
+   },
+   {
+    "step": 22,
+    "action": "Sample"
+   },
+   {
+    "step": 23,
+    "action": "Transfer"
+   },
+   {
+    "step": 24,
+    "action": "Charge"
+   },
+   {
+    "step": 25,
+    "action": "Rinse"
+   },
+   {
+    "step": 26,
+    "action": "Charge"
+   },
+   {
+    "step": 27,
+    "action": "Prepare"
+   },
+   {
+    "step": 28,
+    "action": "Charge"
+   },
+   {
+    "step": 29,
+    "action": "Agitate"
+   },
+   {
+    "step": 30,
+    "action": "Flush"
+   },
+   {
+    "step": 31,
+    "action": "Sample"
+   },
+   {
+    "step": 32,
+    "action": "Rinse"
+   },
+   {
+    "step": 33,
+    "action": "Collect"
+   }
+  ]
+ }
+}

@@ -1,0 +1,25 @@
+{
+  "note": "A purpose-written two-page SOP (not a real one) with one wait for an approval, one activity that runs during another, and one exclusive-use rule.",
+  "procedures": [
+    {
+      "name": "sample-sop",
+      "steps": [
+        9,
+        14
+      ],
+      "phases": [
+        "Charge",
+        "Heat",
+        "Agitate",
+        "Sample",
+        "Cool",
+        "Transfer"
+      ],
+      "decisions": 1,
+      "parallel": 1
+    }
+  ],
+  "resources": [
+    "Filling Line"
+  ]
+}

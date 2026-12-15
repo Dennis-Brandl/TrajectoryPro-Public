@@ -56,6 +56,8 @@ import { CreateNewVersionDialog } from './CreateNewVersionDialog'
 import { MoveToLibraryDialog } from './MoveToLibraryDialog'
 import { MoveToTeamDialog } from './MoveToTeamDialog'
 import { usePrincipal, principalCan } from '@/stores/principalStore'
+import { BuzzIcon } from '@/components/buzz/BuzzIcon'
+import { BuzzStartDialog } from '@/components/buzz/BuzzStartDialog'
 import {
   createLibrary as createLibraryFlow,
   renameLibrary as renameLibraryFlow,
@@ -114,6 +116,7 @@ export function LibraryItem({
   const principal = usePrincipal()
   const [showRenameDialog, setShowRenameDialog] = useState(false)
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
+  const [showBuzzDialog, setShowBuzzDialog] = useState(false)
   const [showAddSpecDialog, setShowAddSpecDialog] = useState(false)
   const [showAddSubLibraryDialog, setShowAddSubLibraryDialog] = useState(false)
   const [newName, setNewName] = useState(library.name)
@@ -531,6 +534,12 @@ export function LibraryItem({
                   </DropdownMenuItem>
                 </>
               )}
+              {library.entityType === 'workflow' && canCreateSpec && principal?.buzz && (
+                <DropdownMenuItem onClick={() => setShowBuzzDialog(true)}>
+                  <BuzzIcon className="h-4 w-4 mr-2" alt="" />
+                  Draft with Buzz…
+                </DropdownMenuItem>
+              )}
               {library.entityType === 'workflow' && canCreateSpec && onImportBatchml && (
                 <DropdownMenuItem disabled={isImportingBatchml} onClick={() => batchmlInputRef.current?.click()}>
                   <FileCode className="h-4 w-4 mr-2" />
@@ -706,6 +715,9 @@ export function LibraryItem({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Buzz: hand a PDF to the add-on and draft a workflow into this library. Mounted only while open. */}
+      {showBuzzDialog && <BuzzStartDialog open library={library} onClose={() => setShowBuzzDialog(false)} />}
 
       {/* Delete Confirmation Dialog */}
       <DeleteLibraryDialog

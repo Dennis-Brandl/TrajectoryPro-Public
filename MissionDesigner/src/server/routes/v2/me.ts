@@ -24,6 +24,7 @@ import { loadPrincipal, editLockedStates } from '../../authz/policy'
 import type { V2Session } from '../../middleware/v2/permissions'
 
 type Variables = { v2Session: V2Session }
+import { buzzEnabled } from '../../buzz/buzzClient'
 
 export const meV2 = new Hono<{ Variables: Variables }>()
 
@@ -74,5 +75,7 @@ meV2.get('/me', async (c) => {
     // the canvas; the server still re-checks every write. Reflects the value at
     // boot/login (refreshed on next /me).
     editLockedStates: [...(await editLockedStates())],
+    // Whether the Buzz add-on is set up. The client shows nothing of Buzz without it.
+    buzz: buzzEnabled(),
   })
 })

@@ -402,3 +402,6 @@ export type _WireContractGuards = [
 
 /** Spec 2026-10-09 §12: POST /api/brand-assets → the stored (cleaned) logo. */
 export interface BrandAssetView { id: string; mime: 'image/svg+xml' | 'image/png'; width: number; height: number }
+
+// Spec 2026-12-15: the Why? button. Instants are already ISO text in the database package's type.
+export type { Diagnosis, Finding } from 'mission-control-db';

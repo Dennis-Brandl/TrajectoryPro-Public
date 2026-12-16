@@ -13,7 +13,7 @@
 // limitations under the License.
 import { get, post, del } from './client';
 import type {
-  HistoryExportParams, RuntimeHistoryDetail, RuntimeHistoryListParams, RuntimeHistoryPage, ScheduleHistoryDetail,
+  Diagnosis, HistoryExportParams, RuntimeHistoryDetail, RuntimeHistoryListParams, RuntimeHistoryPage, ScheduleHistoryDetail,
 } from './types';
 
 // Shared query-string builder: omits undefined/empty/false entries so callers can pass a
@@ -68,6 +68,8 @@ export const runtimeHistory = {
       to: params.to !== undefined ? toIso(params.to) : undefined,
     })}`) as Promise<RuntimeHistoryPage>,
   detail: (id: string) => get(`/api/runtime-history/${id}`) as Promise<RuntimeHistoryDetail>,
+  /** Spec 2026-12-15: why the run ended as it did. */
+  why: (id: string) => get(`/api/runtime-history/${id}/why`) as Promise<Diagnosis>,
   remove: (id: string) => del(`/api/runtime-history/${id}`) as Promise<undefined>,
   /** A completed schedule pass from the History list. */
   passDetail: (id: string) => get(`/api/schedule-history/${id}`) as Promise<ScheduleHistoryDetail>,

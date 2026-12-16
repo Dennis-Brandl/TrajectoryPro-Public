@@ -11,7 +11,7 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
-import { useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { RequiresTooltip } from '@/components/shared/RequiresTooltip';
@@ -31,6 +31,9 @@ import { SignaturesSection } from './SignaturesSection';
 import type { RuntimeWorkflowLiveDetail } from '@/lib/api/types';
 import { ForceCompleteControl } from './ForceCompleteControl';
 import { isForceCompletable } from './force-completable';
+import { WhyButton } from './WhyButton';
+import { WhyPanel } from './WhyPanel';
+import { canAskWhy } from './why-step';
 
 export const RUNTIME_PANE_POLL_MS = 2000;
 
@@ -62,6 +65,8 @@ export function RuntimeWorkflowDetail() {
     id ? `runtime-pane:${id}` : null, fetcher, 'Failed to load runtime workflow', RUNTIME_PANE_POLL_MS,
   );
   const [busy, setBusy] = useState(false);
+  // The run's or the step's id whose Why? panel is open. Ids are unique, so another run closes it.
+  const [whyFor, setWhyFor] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<PendingConfirm | null>(null);
   const [historyId, setHistoryId] = useState<string | null>(null);
   const [assignFor, setAssignFor] = useState<{ assignmentId: string; stepName: string } | null>(null);
@@ -139,6 +144,12 @@ export function RuntimeWorkflowDetail() {
       ? `Skip the cleanup and ${confirm.kind === 'skip-stop' ? 'stop' : 'abort'} now? The cleanup steps will be halted.`
       : confirm ? `${confirm.kind === 'stop' ? 'Stop' : 'Abort'} ${rwName}?` : '';
 
+  const toggleWhy = (key: string) => setWhyFor((open) => (open === key ? null : key));
+  const whyPanel = (stepInstanceId?: string) => (
+    <WhyPanel key={stepInstanceId ?? s.id} load={() => runtimeWorkflows.why(s.id, stepInstanceId)}
+      onOpenRun={selectRuntimeWorkflow} onClose={() => setWhyFor(null)} />
+  );
+
   return (
     <div className="flex h-full flex-col gap-4 overflow-y-auto p-4">
       <div className="space-y-1">
@@ -166,7 +177,11 @@ export function RuntimeWorkflowDetail() {
             </Button>
           </RequiresTooltip>
         ))}
+        {(!RUNTIME_TERMINAL.has(status) || status === 'errored') && (
+          <WhyButton label={rwName} open={whyFor === s.id} onToggle={() => toggleWhy(s.id)} />
+        )}
       </div>
+      {whyFor === s.id && whyPanel()}
       {confirm && (
         <div className="flex items-center gap-2 rounded border border-destructive/40 bg-destructive/10 p-2 text-sm">
           <span>{confirmLabel}</span>
@@ -196,7 +211,8 @@ export function RuntimeWorkflowDetail() {
         <h3 className="text-sm font-medium">Active steps</h3>
         {steps.length === 0 && <p className="text-sm text-muted-foreground">No steps yet</p>}
         {steps.map((st) => (
-          <div key={st.id} className="flex items-center gap-2 text-sm">
+          <Fragment key={st.id}>
+          <div className="flex items-center gap-2 text-sm">
             <span className="min-w-0 flex-1 truncate">{st.stepName ?? st.stepOid}
               <span className="ml-1 text-xs text-muted-foreground">{st.stepType}</span>
             </span>
@@ -238,7 +254,12 @@ export function RuntimeWorkflowDetail() {
               </RequiresTooltip>
             )}
             {st.error && <span className="truncate text-xs text-destructive" title={st.error}>{st.error}</span>}
+            {canAskWhy(st.state, RUNTIME_TERMINAL.has(status)) && (
+              <WhyButton label={st.stepName ?? st.stepOid} open={whyFor === st.id} onToggle={() => toggleWhy(st.id)} />
+            )}
           </div>
+          {whyFor === st.id && whyPanel(st.id)}
+          </Fragment>
         ))}
       </div>
 

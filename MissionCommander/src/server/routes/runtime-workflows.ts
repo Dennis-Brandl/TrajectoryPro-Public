@@ -21,6 +21,9 @@ import {
   getStartingParameterSpecs, workCenterIdForWorkflow, workCenterIdForInstance, workCenterIdForAssignment,
 } from 'mission-control-db/src/dao/runtime-workflows';
 import { getRuntimeWorkflowDiagram } from 'mission-control-db/src/dao/workflow-diagram';
+import { loadRunFacts } from 'mission-control-db/src/diagnosis/facts';
+import { explainRun, explainStep } from 'mission-control-db/src/diagnosis/explain';
+import type { Diagnosis } from 'mission-control-db/src/diagnosis/types';
 import { listCreatedRuntimes } from 'mission-control-db/src/dao/runtime-children';
 import { listInstanceResources, listInstanceValueProperties } from 'mission-control-db/src/dao/shared-state';
 import { listRootWorkCenters, subtree } from 'mission-control-db/src/dao/work-centers';
@@ -31,6 +34,7 @@ import { requireUuidParams } from '../middleware/validate';
 import { httpError, sendError } from '../lib/errors';
 import { engineControl, engineSkipCleanup, engineForceRelease, engineAssign, engineInstanceResourceVerb, engineSetInstanceValue, engineForceComplete } from '../lib/engine-client';
 import { proxyEngine } from '../lib/engine-proxy';
+import { liveChecksFor } from '../lib/live-checks';
 import { RESOURCE_VERBS, instanceResourceVerbBody, instanceValueBody } from '../lib/shared-state-bodies';
 
 // Instance-scoped routes carry no /work-centers prefix — the instance id alone determines
@@ -164,6 +168,25 @@ runtimeWorkflowRoutes.get(
     const detail = await getRuntimeWorkflowLive(db, c.req.param('id'));
     if (!detail) return httpError(c, 404, 'not_found', 'Runtime workflow not found');
     return c.json(detail);
+  },
+);
+
+// Spec 2026-12-15: what this run, or one step of it, is waiting on. Reads only; same gate as /live.
+runtimeWorkflowRoutes.get(
+  '/runtime-workflows/:id/why',
+  requireUuidParams('id'),
+  requirePermission('work_center:read'),
+  async (c) => {
+    const facts = await loadRunFacts(db, c.req.param('id'));
+    if (!facts) return httpError(c, 404, 'not_found', 'Runtime workflow not found');
+    const step = c.req.query('step');
+    if (step !== undefined && ![...facts.steps, ...facts.earlier].some((s) => s.id === step)) return httpError(c, 404, 'not_found', 'Step not found');
+    const live = await liveChecksFor(facts, step);
+    const now = new Date();
+    return c.json({
+      checkedAt: now.toISOString(),
+      findings: step === undefined ? explainRun(facts, live, now) : explainStep(facts, step, live),
+    } satisfies Diagnosis);
   },
 );
 

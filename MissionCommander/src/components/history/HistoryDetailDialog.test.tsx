@@ -33,7 +33,7 @@ vi.mock('./record/record-model', () => ({
 vi.mock('./record/record-pdf', () => ({ renderRecordPdf: vi.fn() }));
 vi.mock('./record/history-json', () => ({ downloadRunJson: vi.fn() }));
 vi.mock('@/lib/api/runtime-history', () => ({
-  runtimeHistory: { detail: vi.fn(), remove: vi.fn() },
+  runtimeHistory: { detail: vi.fn(), remove: vi.fn(), why: vi.fn() },
 }));
 
 function detail(over: Partial<RuntimeHistoryDetail> = {}): RuntimeHistoryDetail {
@@ -487,5 +487,24 @@ describe('HistoryDetailDialog control requests', () => {
   it('shows no Control requests heading when there are none', async () => {
     await renderDialog(detail());
     expect(screen.queryByText('Control requests')).toBeNull();
+  });
+});
+
+describe('HistoryDetailDialog: Why?', () => {
+  it('explains a run that failed, to anyone who may read it', async () => {
+    usePrincipalStore.getState().setPrincipal(PLAIN);
+    vi.mocked(runtimeHistory.why).mockResolvedValue({ checkedAt: '2026-08-01T00:00:00Z', findings: [{
+      code: 'failed', stepInstanceId: 's', stepName: 'Heat', title: 'Heat failed.', details: ['The action was aborted on its action server.'], suggestions: [],
+      since: null, until: null, values: [], errorText: 'action aborted', runs: [],
+    }] });
+    await renderDialog(detail({ finalState: 'errored' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Why? RW-7' }));
+    expect(await screen.findByText('Heat failed.')).toBeInTheDocument();
+    expect(runtimeHistory.why).toHaveBeenCalledWith('h1');
+  });
+
+  it('is not shown for a completed run', async () => {
+    await renderDialog(detail());
+    expect(screen.queryByRole('button', { name: /^Why\?/ })).toBeNull();
   });
 });

@@ -17,7 +17,7 @@ import type {
   RuntimeWorkflowPage, RuntimeWorkflowLiveDetail, WorkCenterPresenceEntry,
   RuntimeActiveTree, RuntimeWorkflowDiagram, RuntimeWorkflowLiveStates, AssignmentCandidatesView,
   InstanceResourcesView, InstanceValuePropertiesView, ResourceVerb, InstanceResourceVerbBody, VerbResponse,
-  CreatedRuntimesPage,
+  CreatedRuntimesPage, Diagnosis,
 } from './types';
 
 export const runtimeWorkflows = {
@@ -52,6 +52,9 @@ export const runtimeWorkflows = {
     post(`/api/runtime-workflows/${id}/value-properties`, body) as Promise<VerbResponse>,
   // Spec 2026-10-19 §A: the runtimes this one created.
   children: (id: string) => get(`/api/runtime-workflows/${id}/children`) as Promise<CreatedRuntimesPage>,
+  // Spec 2026-12-15: what the run, or one step of it, is waiting on.
+  why: (id: string, stepInstanceId?: string) =>
+    get(`/api/runtime-workflows/${id}/why${stepInstanceId ? `?step=${stepInstanceId}` : ''}`) as Promise<Diagnosis>,
   // Spec 2026-10-13 §5.2.
   forceComplete: (id: string, stepInstanceId: string, reason: string) =>
     post(`/api/runtime-workflows/${id}/steps/${stepInstanceId}/force-complete`, { reason }) as Promise<VerbResponse>,

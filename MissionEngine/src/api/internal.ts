@@ -40,6 +40,7 @@ import {
   runWorkCenterResourceVerb, runInstanceResourceVerb, setWorkCenterValueProperty, setInstanceValueProperty,
 } from '../core/operator-verbs.js';
 import { setResourceCapacity } from '../core/set-capacity.js';
+import { checkAction } from '../actions/check-action.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -347,6 +348,15 @@ export function createInternalApp(db: Db, deps: EngineDeps, hub: OperatorEventHu
       const r = await forceCompleteStep(db, deps, hub, { instanceId: id, stepInstanceId, actorUserId, reason, source: 'commander' });
       return c.json({ ok: true, summary: r.summary });
     } catch (err) { return verbErrorResponse(c, err); }
+  });
+
+  // Spec 2026-12-15 (Commander's Why? button): how a waiting step's action is doing, asked now.
+  app.post('/internal/instances/:id/steps/:stepInstanceId/check-action', async (c) => {
+    const id = c.req.param('id');
+    const stepInstanceId = c.req.param('stepInstanceId');
+    const check = UUID_RE.test(id) && UUID_RE.test(stepInstanceId) ? await checkAction(db, deps, id, stepInstanceId) : null;
+    if (!check) return c.json({ error: { code: 'STEP_NOT_FOUND', message: 'not found' } }, 404);
+    return c.json({ ok: true, check });
   });
 
   return app;

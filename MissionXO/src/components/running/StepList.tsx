@@ -12,7 +12,10 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 import { Button, cn } from '@mission/ui';
+import type { ReactNode } from 'react';
 import type { RuntimeLiveStep } from '@/lib/api/types';
+import { WhyButton } from '@/components/runtime/WhyButton';
+import { canAskWhy } from '@/components/runtime/why-step';
 import { isForceCompletable } from '@/components/runtime/force-completable';
 import { humaniseState } from '@/components/runtime/diagram/state';
 import { useLayout } from '~/lib/layout';
@@ -22,6 +25,7 @@ type Handlers = {
   onAssign: (assignmentId: string, stepName: string) => void;
   onForceRelease: (assignmentId: string, stepName: string) => void;
   onForceComplete: (step: RuntimeLiveStep) => void;
+  onWhy: (stepInstanceId: string) => void;
 };
 
 const QUIET = new Set(['IDLE', 'READY', 'COMPLETED', 'CANCELLED', 'ABORTED']);
@@ -45,32 +49,36 @@ function stateText(s: RuntimeLiveStep, nowMs: number): string {
   }
 }
 
-function Actions({ step, canAct, runtimeTerminal, big, onAssign, onForceRelease, onForceComplete }:
-  Handlers & { step: RuntimeLiveStep; canAct: boolean; runtimeTerminal: boolean; big: boolean }) {
-  if (!canAct || runtimeTerminal) return null;
+function Actions({ step, canAct, runtimeTerminal, big, whyOpen, onAssign, onForceRelease, onForceComplete, onWhy }:
+  Handlers & { step: RuntimeLiveStep; canAct: boolean; runtimeTerminal: boolean; big: boolean; whyOpen: boolean }) {
+  const command = canAct && !runtimeTerminal;
+  if (!command && !canAskWhy(step.state, runtimeTerminal)) return null;
   const n = name(step);
   const cls = big ? 'min-h-11' : 'min-h-9';
   return (
     <div className="flex flex-wrap gap-2">
-      {step.assignment?.status === 'offered' && (
+      {command && step.assignment?.status === 'offered' && (
         <Button type="button" variant="outline" size="sm" className={cls} aria-label={`Assign ${n}`}
           onClick={() => onAssign(step.assignment!.id, n)}>Assign…</Button>
       )}
-      {step.assignment?.status === 'claimed' && (
+      {command && step.assignment?.status === 'claimed' && (
         <Button type="button" variant="outline" size="sm" className={cls} aria-label={`Force release ${n}`}
           onClick={() => onForceRelease(step.assignment!.id, n)}>Force release</Button>
       )}
-      {isForceCompletable(step.stepType, step.state) && (
+      {command && isForceCompletable(step.stepType, step.state) && (
         <Button type="button" variant="outline" size="sm" className={cls} aria-label={`Force complete ${n}`}
           onClick={() => onForceComplete(step)}>Force complete…</Button>
       )}
+      {canAskWhy(step.state, runtimeTerminal) && <WhyButton label={n} open={whyOpen} onToggle={() => onWhy(step.id)} className={cls} />}
     </div>
   );
 }
 
 /** The highlighted NOW card followed by every step, name left, state or operator right. */
-export function StepList({ steps, runtimeTerminal, canAct, nowMs, ...handlers }: Handlers & {
+export function StepList({ steps, runtimeTerminal, canAct, nowMs, whyFor, whyPanel, ...handlers }: Handlers & {
   steps: RuntimeLiveStep[]; runtimeTerminal: boolean; canAct: boolean; nowMs: number;
+  /** The step whose Why? panel is open, and that panel. */
+  whyFor: string | null; whyPanel: ReactNode;
 }) {
   const big = useLayout() !== 'desktop';
   const now = runtimeTerminal ? undefined : currentStep(steps);
@@ -81,7 +89,8 @@ export function StepList({ steps, runtimeTerminal, canAct, nowMs, ...handlers }:
           <div className="text-[11px] font-semibold uppercase tracking-wider text-selection">Now</div>
           <div className="mt-0.5 text-base font-semibold">{name(now)}</div>
           <div className="mb-2 text-sm text-muted-foreground">{stateText(now, nowMs)}</div>
-          <Actions step={now} canAct={canAct} runtimeTerminal={runtimeTerminal} big={big} {...handlers} />
+          <Actions step={now} canAct={canAct} runtimeTerminal={runtimeTerminal} big={big} whyOpen={whyFor === now.id} {...handlers} />
+          {whyFor === now.id && <div className="mt-2">{whyPanel}</div>}
         </section>
       )}
       <section aria-label="Steps" className="space-y-1">
@@ -91,8 +100,9 @@ export function StepList({ steps, runtimeTerminal, canAct, nowMs, ...handlers }:
           <div key={s.id} className={cn('flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border py-2 text-sm last:border-0')}>
             <span className="min-w-0 flex-1 truncate">{name(s)}</span>
             <span className="text-muted-foreground">{stateText(s, nowMs)}</span>
-            {s !== now && <Actions step={s} canAct={canAct} runtimeTerminal={runtimeTerminal} big={big} {...handlers} />}
+            {s !== now && <Actions step={s} canAct={canAct} runtimeTerminal={runtimeTerminal} big={big} whyOpen={whyFor === s.id} {...handlers} />}
             {s.error && <span className="w-full truncate text-xs text-destructive" title={s.error}>{s.error}</span>}
+            {s !== now && whyFor === s.id && whyPanel}
           </div>
         ))}
       </section>

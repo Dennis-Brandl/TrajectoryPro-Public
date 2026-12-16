@@ -1911,6 +1911,12 @@ async function dispatchReturn(
   return false;
 }
 
+/** The message of a child workflow's failure on its parent step. Commander's Why? button reads this
+ *  wording: see test/error-explanations.test.ts. */
+export function childFailureMessage(mode: FailureMode, workflowName: string, stepName: string, error: string | null): string {
+  return `Uncaught ${mode} in child workflow '${workflowName}' at step '${stepName}'${error ? `: ${error}` : ''}`;
+}
+
 /**
  * Spec 2026-08-22 §3.1 step 3 / §3.3: an uncaught failure inside a child context escalates —
  * tear the child branch down and re-raise the failure in the parent as a failure of the
@@ -1968,9 +1974,7 @@ async function escalateChildFailure(
   root.state.deferredFailures = root.state.deferredFailures.filter(f => !childKnown.has(f.stepOid));
   root.state.deferredRouting = root.state.deferredRouting.filter(oid => !childKnown.has(oid));
 
-  const wrapped =
-    `Uncaught ${mode} in child workflow '${context.spec.local_id}' at step '${stepDef?.local_id ?? 'unknown'}'`
-    + (error ? `: ${error}` : '');
+  const wrapped = childFailureMessage(mode, context.spec.local_id, stepDef?.local_id ?? 'unknown', error);
   const settled = await failStep(tx, parentCtx, { id: proxyRow.id, stepOid: proxyStepOid }, mode, wrapped, deps);
   if (settled) return true;
   // The parent's catch network may have immediately re-completed the catching context (e.g.

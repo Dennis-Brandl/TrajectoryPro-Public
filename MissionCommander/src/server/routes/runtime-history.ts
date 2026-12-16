@@ -20,6 +20,8 @@ import {
   countRuntimeHistoryBefore, purgeRuntimeHistory, historyRowGate,
   countHistoryExport, iterateRuntimeHistoryDetails, iterateScheduleHistoryDetails,
 } from 'mission-control-db/src/dao/runtime-history';
+import { explainHistory } from 'mission-control-db/src/diagnosis/explain-history';
+import type { Diagnosis } from 'mission-control-db/src/diagnosis/types';
 import { deleteScheduleHistory, getScheduleHistoryDetail, scheduleHistoryRowGate } from 'mission-control-db/src/scheduling/history';
 import { isMissionSystemCommander } from 'mission-control-db/src/dao/work-centers';
 import { appUser, workCenter } from 'mission-control-db/src/db/schema/index';
@@ -133,6 +135,13 @@ runtimeHistoryRoutes.get('/runtime-history/:id', requireUuidParams('id'), requir
   const detail = await getRuntimeHistoryDetail(db, c.req.param('id'));
   if (!detail) return httpError(c, 404, 'not_found', 'History entry not found');
   return c.json(detail);
+});
+
+// Spec 2026-12-15: why the run ended as it did.
+runtimeHistoryRoutes.get('/runtime-history/:id/why', requireUuidParams('id'), requirePermission('work_center:read'), async (c) => {
+  const detail = await getRuntimeHistoryDetail(db, c.req.param('id'));
+  if (!detail) return httpError(c, 404, 'not_found', 'History entry not found');
+  return c.json({ checkedAt: new Date().toISOString(), findings: explainHistory(detail) } satisfies Diagnosis);
 });
 
 // Bespoke gate (spec D3): admin passes; else Mission System Commander of the row's WC; an orphaned

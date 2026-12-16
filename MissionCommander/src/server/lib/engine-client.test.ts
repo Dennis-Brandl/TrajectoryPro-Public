@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 import { afterEach, expect, test, vi } from 'vitest';
-import { engineAssign, engineControl, engineSkipCleanup, engineForceRelease, EngineUnavailableError, engineWorkCenterResourceVerb, engineInstanceResourceVerb, engineSetWorkCenterValue, engineSetInstanceValue } from './engine-client';
+import { engineAssign, engineControl, engineSkipCleanup, engineForceRelease, EngineUnavailableError, engineWorkCenterResourceVerb, engineInstanceResourceVerb, engineSetWorkCenterValue, engineSetInstanceValue, engineHealthy, engineCheckAction } from './engine-client';
 
 const okResponse = () => new Response(JSON.stringify({ ok: true }), { status: 200 });
 
@@ -117,4 +117,35 @@ test('value writes post to their two routes; a 2xx without a summary falls back 
 test('a verb call throws EngineUnavailableError on a network failure, like the controls', async () => {
   vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('fetch failed'); }));
   await expect(engineWorkCenterResourceVerb('wc-1', 'reset', { name: 'Printer', actorUserId: 'u-1' })).rejects.toBeInstanceOf(EngineUnavailableError);
+});
+
+test('engineHealthy is true only for an answer, and never throws', async () => {
+  vi.stubEnv('ENGINE_BASE_URL', 'http://engine.test:3006');
+  const fetchSpy = vi.fn(async () => okResponse());
+  vi.stubGlobal('fetch', fetchSpy);
+  expect(await engineHealthy()).toBe(true);
+  const [url, init] = fetchSpy.mock.calls[0] as unknown as [string, RequestInit];
+  expect(url).toBe('http://engine.test:3006/health');
+  expect(init.signal).toBeInstanceOf(AbortSignal);
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 502 })));
+  expect(await engineHealthy()).toBe(false);
+  vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('refused'); }));
+  expect(await engineHealthy()).toBe(false);
+});
+
+test('engineCheckAction returns the check, or null when the engine gave none', async () => {
+  vi.stubEnv('ENGINE_BASE_URL', 'http://engine.test:3006');
+  vi.stubEnv('ENGINE_INTERNAL_TOKEN', 'tok-1');
+  const check = { result: 'answering', state: 'RUNNING' };
+  const fetchSpy = vi.fn(async () => new Response(JSON.stringify({ ok: true, check }), { status: 200 }));
+  vi.stubGlobal('fetch', fetchSpy);
+  expect(await engineCheckAction('i-1', 's-1')).toEqual(check);
+  const [url, init] = fetchSpy.mock.calls[0] as unknown as [string, RequestInit];
+  expect(url).toBe('http://engine.test:3006/internal/instances/i-1/steps/s-1/check-action');
+  expect((init.headers as Record<string, string>)['x-internal-token']).toBe('tok-1');
+  expect(init.signal).toBeInstanceOf(AbortSignal);
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 404 })));
+  expect(await engineCheckAction('i-1', 's-1')).toBeNull();
+  vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('refused'); }));
+  expect(await engineCheckAction('i-1', 's-1')).toBeNull();
 });

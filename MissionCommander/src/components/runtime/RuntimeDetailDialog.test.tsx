@@ -26,7 +26,7 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('@/lib/api/runtime-workflows', () => ({
   runtimeWorkflows: {
     live: vi.fn(), start: vi.fn(), pause: vi.fn(), resume: vi.fn(),
-    stop: vi.fn(), abort: vi.fn(), remove: vi.fn(), forceRelease: vi.fn(), skipCleanup: vi.fn(),
+    stop: vi.fn(), abort: vi.fn(), remove: vi.fn(), forceRelease: vi.fn(), skipCleanup: vi.fn(), why: vi.fn(), children: vi.fn(),
   },
 }));
 
@@ -462,5 +462,32 @@ describe('RuntimeDetailDialog — operator cleanup', () => {
     unmount();
     await renderDialog(detail('stopping', { operatorCleanup: { stop: true, abort: false } }));
     expect(screen.getByRole('button', { name: 'Stop now (skip cleanup) MIX-20261007-001' })).toBeEnabled();
+  });
+});
+
+describe('RuntimeDetailDialog: Why?', () => {
+  it('explains the run or one unfinished step, and opens a named run through the dialog stack', async () => {
+    vi.mocked(runtimeWorkflows.why).mockResolvedValue({ checkedAt: '2026-08-01T00:00:00Z', findings: [{
+      code: 'resource_held', stepInstanceId: 'si1', stepName: 'Mix', title: 'Mix is waiting for Scale 2.', details: [], suggestions: [],
+      since: null, until: null, values: [], errorText: null, runs: [{ id: 'rw2', label: 'RW-2' }],
+    }] });
+    vi.mocked(runtimeWorkflows.live).mockResolvedValue(detail('running', { steps: [
+      { id: 'si1', stepOid: 's', stepName: 'Mix', stepType: 'RESOURCE', state: 'EXECUTING', error: null, startedAt: null, completedAt: null, assignment: null, gateTimer: null },
+      { id: 'si2', stepOid: 's2', stepName: 'Start', stepType: 'START', state: 'COMPLETED', error: null, startedAt: null, completedAt: null, assignment: null, gateTimer: null },
+    ] }));
+    vi.mocked(runtimeWorkflows.children).mockResolvedValue({ items: [], total: 0 });
+    const onOpenChild = vi.fn();
+    render(<RuntimeDetailDialog id="rw1" onClose={vi.fn()} onOpenChild={onOpenChild} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Why? Mix' }));
+    expect(await screen.findByText('Mix is waiting for Scale 2.')).toBeInTheDocument();
+    expect(runtimeWorkflows.why).toHaveBeenCalledWith('rw1', 'si1');
+    expect(screen.queryByRole('button', { name: 'Why? Start' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Open RW-2' }));
+    expect(onOpenChild).toHaveBeenCalledWith({ kind: 'live', id: 'rw2' }, 'MIX-20261007-001');
+  });
+
+  it('has no Why? for a completed run', async () => {
+    await renderDialog(detail('completed'));
+    expect(screen.queryByRole('button', { name: /^Why\?/ })).toBeNull();
   });
 });

@@ -25,6 +25,8 @@ import { apiErrorMessage } from '@/lib/api/client';
 import { useResourceView } from '@/lib/hooks/useResourceView';
 import { RuntimeStatusBadge } from '@/components/runtime/RuntimeStatusBadge';
 import { SignaturesSection } from '@/components/runtime/SignaturesSection';
+import { WhyButton } from '@/components/runtime/WhyButton';
+import { WhyPanel } from '@/components/runtime/WhyPanel';
 import { StaticCreatedRuntimes } from '@/components/runtime/CreatedRuntimesSection';
 import { formatDuration } from './format-duration';
 import { controlEventText, requesterName } from './control-event-text';
@@ -89,6 +91,7 @@ export function HistoryDetailDialog({ id, onClose, onDeleted, onOpenChild, back 
   const [pdfBusy, setPdfBusy] = useState(false);
   const pdfRunning = useRef(false); // closes the gap before the disabled re-render lands
   const [confirming, setConfirming] = useState(false);
+  const [whyOpen, setWhyOpen] = useState(false);
   const [propertiesOpen, setPropertiesOpen] = useState(false);
   const [startingParamsOpen, setStartingParamsOpen] = useState(false);
   const [stepParamsOpen, setStepParamsOpen] = useState(false);
@@ -182,7 +185,11 @@ export function HistoryDetailDialog({ id, onClose, onDeleted, onOpenChild, back 
           <Button type="button" variant="outline" size="sm" onClick={handleDownloadJson}>
             <FileJson /> Download JSON
           </Button>
+          {view.finalState !== 'completed' && (
+            <WhyButton label={rwName} open={whyOpen} onToggle={() => setWhyOpen((v) => !v)} />
+          )}
         </div>
+        {whyOpen && <WhyPanel load={() => runtimeHistory.why(id)} onClose={() => setWhyOpen(false)} />}
 
         <div className="text-xs text-muted-foreground">
           {view.workCenterName}

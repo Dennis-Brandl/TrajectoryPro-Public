@@ -122,3 +122,7 @@ export type { ScheduleDefinition, ScheduleItemInput, DefinitionProblem } from '.
 export type { Recurrence } from './scheduling/recurrence.js';
 export type { ScheduleHistorySummary, ScheduleHistoryDetail, ScheduleHistoryWorkflowView } from './scheduling/history.js';
 export type { HistoryEntry } from './dao/runtime-history.js';
+export { loadRunFacts, type RunFacts, type StepFacts } from './diagnosis/facts.js';
+export { explainRun, explainStep } from './diagnosis/explain.js';
+export { explainHistory } from './diagnosis/explain-history.js';
+export type { ActionCheck, Diagnosis, Finding, FindingCode, LiveChecks } from './diagnosis/types.js';

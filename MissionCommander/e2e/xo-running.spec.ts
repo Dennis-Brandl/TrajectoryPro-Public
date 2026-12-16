@@ -74,6 +74,8 @@ async function startRuntime(page: Page, wfName: string): Promise<string> {
 }
 
 test('setup: a work center the Steward commands and one they do not, each with a workflow', async ({ page, request }, testInfo) => {
+  // Commander itself is a desktop app: its dialogs do not fit the phone project's screen.
+  await page.setViewportSize({ width: 1280, height: 900 });
   const n = names(testInfo.project.name);
   const project = testInfo.project.name;
   await bootstrapFirstAdmin(request);
@@ -121,6 +123,11 @@ test('a Steward pauses, resumes and aborts a runtime', async ({ page, browser },
     await back.click();
   };
   const status = (text: string) => detailHeader(page, n.wfFull).getByText(text, { exact: true });
+
+  // Why? explains the waiting step in place, at every screen size.
+  await page.getByRole('button', { name: 'Why? Fill Details' }).click();
+  await expect(page.getByText(/Fill Details is online|Fill Details is waiting for someone|Fill Details but is|is working on Fill Details/)).toBeVisible({ timeout: 15_000 });
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
 
   // Pause: the runtime reports Paused and moves under "Needs attention".
   await page.getByRole('button', { name: 'Pause', exact: true }).click();
@@ -171,5 +178,6 @@ test('a work center the Steward does not command is view only', async ({ page, b
     els.filter((e) => !(e as HTMLButtonElement).disabled && (e as HTMLElement).offsetParent !== null)
       .map((e) => (e.getAttribute('aria-label') ?? e.textContent ?? '').trim()));
   const viewing = new Set(['Back', 'Diagram', 'Zoom in', 'Zoom out', 'Reset zoom']);
-  expect(enabled.filter((t) => !viewing.has(t)), `enabled buttons in a view-only detail: ${enabled.join(' | ')}`).toEqual([]);
+  // Why? only explains, so it stays live for a viewer.
+  expect(enabled.filter((t) => !viewing.has(t) && !t.startsWith('Why? ')), `enabled buttons in a view-only detail: ${enabled.join(' | ')}`).toEqual([]);
 });

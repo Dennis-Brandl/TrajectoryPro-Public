@@ -11,7 +11,7 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
-import { useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -27,6 +27,9 @@ import type { CreatedRuntimeTarget } from '@/lib/api/types';
 import { SignaturesSection } from './SignaturesSection';
 import { ForceCompleteControl } from './ForceCompleteControl';
 import { isForceCompletable } from './force-completable';
+import { WhyButton } from './WhyButton';
+import { WhyPanel } from './WhyPanel';
+import { canAskWhy } from './why-step';
 
 export const RUNTIME_DETAIL_POLL_MS = 2000;
 
@@ -42,6 +45,7 @@ export function RuntimeDetailDialog({ id, onClose, onOpenChild, back }: {
   const fetcher = useCallback(() => runtimeWorkflows.live(id), [id]);
   const { view, loading, error, stale, refresh } = usePolledView(`live:${id}`, fetcher, 'Failed to load runtime workflow', RUNTIME_DETAIL_POLL_MS);
   const [busy, setBusy] = useState(false);
+  const [whyFor, setWhyFor] = useState<string | null>(null); // the run's or the step's id
   const [confirm, setConfirm] = useState<PendingConfirm | null>(null);
   const [traceOpen, setTraceOpen] = useState(false);
   const canCommand = useMissionSystemCommander(view?.summary.workCenterId ?? null);
@@ -126,6 +130,13 @@ export function RuntimeDetailDialog({ id, onClose, onOpenChild, back }: {
       ? `Skip the cleanup and ${confirm.kind === 'skip-stop' ? 'stop' : 'abort'} now? The cleanup steps will be halted.`
       : confirm ? `${confirm.kind === 'stop' ? 'Stop' : confirm.kind === 'abort' ? 'Abort' : 'Delete'} ${rwName}?` : '';
 
+  const toggleWhy = (key: string) => setWhyFor((open) => (open === key ? null : key));
+  const whyPanel = (stepInstanceId?: string) => (
+    <WhyPanel key={stepInstanceId ?? s.id} load={() => runtimeWorkflows.why(s.id, stepInstanceId)}
+      onOpenRun={onOpenChild && ((runId) => onOpenChild({ kind: 'live', id: runId }, rwName))}
+      onClose={() => setWhyFor(null)} />
+  );
+
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
@@ -162,7 +173,11 @@ export function RuntimeDetailDialog({ id, onClose, onOpenChild, back }: {
               </Button>
             </RequiresTooltip>
           ))}
+          {(!RUNTIME_TERMINAL.has(status) || status === 'errored') && (
+            <WhyButton label={rwName} open={whyFor === s.id} onToggle={() => toggleWhy(s.id)} />
+          )}
         </div>
+        {whyFor === s.id && whyPanel()}
         {confirm && (
           <div className="flex items-center gap-2 rounded border border-destructive/40 bg-destructive/10 p-2 text-sm">
             <span>{confirmLabel}</span>
@@ -177,7 +192,8 @@ export function RuntimeDetailDialog({ id, onClose, onOpenChild, back }: {
           <h3 className="text-sm font-medium">Steps</h3>
           {view.steps.length === 0 && <p className="text-sm text-muted-foreground">No steps yet</p>}
           {view.steps.map((st) => (
-            <div key={st.id} className="flex items-center gap-2 text-sm">
+            <Fragment key={st.id}>
+            <div className="flex items-center gap-2 text-sm">
               <span className="min-w-0 flex-1 truncate">{st.stepName ?? st.stepOid}
                 <span className="ml-1 text-xs text-muted-foreground">{st.stepType}</span>
               </span>
@@ -206,7 +222,12 @@ export function RuntimeDetailDialog({ id, onClose, onOpenChild, back }: {
                 </RequiresTooltip>
               )}
               {st.error && <span className="truncate text-xs text-destructive" title={st.error}>{st.error}</span>}
+              {canAskWhy(st.state, RUNTIME_TERMINAL.has(status)) && (
+                <WhyButton label={st.stepName ?? st.stepOid} open={whyFor === st.id} onToggle={() => toggleWhy(st.id)} />
+              )}
             </div>
+            {whyFor === st.id && whyPanel(st.id)}
+            </Fragment>
           ))}
         </div>
 

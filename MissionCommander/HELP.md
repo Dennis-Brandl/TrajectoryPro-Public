@@ -593,7 +593,7 @@ Select **Runtime** on the icon rail. The Hierarchy Pane shows the work-center tr
 - **Summary** -- master workflow, when the run was created and by whom, when it was queued, started and finished, and **Open work center**
 - **Live diagram** -- see below
 - **Resources** -- the resources this run uses
-- **Active steps** -- each step with its type and state, the operator holding it with a presence dot (green online, amber away, grey offline), and any error. **Assign…** appears on an offered step and **Force release** on a claimed step.
+- **Active steps** -- each step with its type and state, the operator holding it with a presence dot (green online, amber away, grey offline), and any error. **Assign…** appears on an offered step and **Force release** on a claimed step. **Why?** explains what a step is waiting on: see [Why?](#why----what-a-run-or-step-is-waiting-on).
 - **Signatures** -- **Show signatures (n)** lists every e-signature attempt on the run (hidden when there are none)
 - **Value properties** -- the run's own values under **Workflow** (and **Child · \<name\>** for each child workflow), plus the work center's **Shared (environment)** values
 
@@ -649,6 +649,24 @@ a repeating script shows "Running script · checks every 5 s" and, if it has a t
 left. Operators in the Pilot can continue a timed gate or a repeating script early with
 **Continue now**; only a commander can force a gate that waits on a condition.
 
+### Why? -- What a Run or Step Is Waiting On
+
+**Why?** explains, in plain words, what a run or a step is waiting on, or why it failed. It only reads: it changes nothing, and everyone who can see the run can use it.
+
+You find it beside a run's controls and on each step that is not finished or that failed, both in the Runtime area and in **Monitor and Control**. On a step it explains that step. On the run it lists everything that holds the run up. The panel shows:
+
+- **The cause**, for example _Weigh Flour is waiting for Scale 2._, and since when
+- **The facts behind it**, such as which run holds the resource, who may do the step and whether they are online, or the values a gate used at its last check
+- **What you can do**, with the name of the button to use
+- **Original message**, the recorded error, when there is one
+- **Open RW-…**, which opens another run that is named
+
+When the run is paused or being stopped, the panel says that first. Once a run has ended, **Why?** stays on the run and on the steps that failed.
+
+For a step that waits on an action, Commander asks the action server at that moment whether it still knows the action and what state it is in. If the Mission Engine cannot be reached, the panel says so and shows what is recorded.
+
+The answer is for the moment you asked; the time is shown at the bottom. Click **Check again** to ask again. When no cause is recorded the panel says _No known cause was found._ instead of guessing. For a gate it says only that the condition is not true yet. It cannot know whether the condition itself was written correctly.
+
 ### The Work Center's Runtime Tab
 
 - **Filter chips** with counts: **Active**, **Waiting to start**, **Finished** and **All**, plus **Refresh**
@@ -660,6 +678,7 @@ left. Operators in the Pilot can continue a timed gate or a repeating script ear
 **Monitor and Control** on a card opens a dialog with these controls:
 - **Start** (for a waiting run), **Pause**, **Resume**, **Request stop**, **Abort** and **Delete** (for a waiting or finished run);
 - the step list with **Force release**;
+- **Why?**, for the run and for each step;
 - **Show trace** (every state change so far);
 - **Show signatures**.
 
@@ -846,6 +865,8 @@ If another runtime workflow created this one through a Distributed Workflow acti
 
 **Delete** removes the entry together with its signature records. It is available to administrators and to Mission System Commanders of the work center.
 
+**Why?**, beside the downloads, appears on a run that errored, stopped or aborted. It names the step that failed and what its error means, or who asked for the stop or abort.
+
 **Download JSON**, beside **Download PDF** at the top of the entry, saves the same record as data for analysis tools. The file is named after the runtime ID and the workflow, like the PDF.
 
 ### The JSON File
@@ -912,7 +933,7 @@ After you choose a work center, Mission XO opens on **Running**. Four buttons sw
 | View          | What it is for |
 | ------------- | -------------- |
 | **Available** | The workflows you can start in this work center. Pick one, fill in the starting parameters and click **Start**. A draft workflow carries a **Draft** badge. |
-| **Running**   | The work center's runs, with paused and failed runs listed first. Select a run to see its steps and diagram, and to pause, resume, stop, abort, assign a step or force a gate to complete. |
+| **Running**   | The work center's runs, with paused and failed runs listed first. Select a run to see its steps and diagram, and to pause, resume, stop, abort, assign a step or force a gate to complete. **Why?** explains what a run or step is waiting on, also in a view-only work center. |
 | **History**   | Finished runs. Select one to read its record, laid out like the PDF, and click **Download PDF** to save it. |
 | **Schedules** | The work center's [Workflow Schedules](#18-workflow-schedules): see what is scheduled, and enable, pause, resume or cancel a schedule. Schedules are written in Mission Commander. |
 

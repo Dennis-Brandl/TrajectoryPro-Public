@@ -24,8 +24,8 @@ const step = (over: Partial<RuntimeLiveStep>): RuntimeLiveStep => ({
 });
 
 const show = (steps: RuntimeLiveStep[], over = {}) => {
-  const fns = { onAssign: vi.fn(), onForceRelease: vi.fn(), onForceComplete: vi.fn() };
-  render(<StepList steps={steps} runtimeTerminal={false} canAct nowMs={NOW} {...fns} {...over} />);
+  const fns = { onAssign: vi.fn(), onForceRelease: vi.fn(), onForceComplete: vi.fn(), onWhy: vi.fn() };
+  render(<StepList steps={steps} runtimeTerminal={false} canAct nowMs={NOW} whyFor={null} whyPanel={null} {...fns} {...over} />);
   return fns;
 };
 afterEach(cleanup);
@@ -55,6 +55,24 @@ describe('StepList', () => {
     show([step({ stepName: 'Mix', assignment: { id: 'a2', status: 'claimed', claimant: { userId: 'u', name: 'Maria K.', presence: 'online' } } })]);
     expect(screen.getByRole('button', { name: 'Force release Mix' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Assign Mix' })).toBeNull();
+  });
+
+  it('offers Why? on unfinished and failed steps, also to a user who cannot act', () => {
+    const fns = show([
+      step({ id: 'now', stepName: 'Mix' }), step({ id: 'd', stepName: 'Tare', state: 'COMPLETED', assignment: null }),
+      step({ id: 'e', stepName: 'Heat', state: 'ERRORED', error: 'x', assignment: null }),
+    ], { canAct: false });
+    fireEvent.click(screen.getByRole('button', { name: 'Why? Mix' }));
+    expect(fns.onWhy).toHaveBeenCalledWith('now');
+    expect(screen.getByRole('button', { name: 'Why? Heat' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Why? Tare' })).toBeNull();
+  });
+
+  it('shows the panel once, with the step it is open for', () => {
+    show([step({ id: 'now', stepName: 'Mix' }), step({ id: 'w', stepName: 'Pack' })], { whyFor: 'now', whyPanel: <p>cause</p> });
+    expect(screen.getAllByText('cause')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Why? Mix' }).getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Why? Pack' }).getAttribute('aria-expanded')).toBe('false');
   });
 
   it('hides the actions when the user cannot act', () => {

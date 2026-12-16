@@ -211,3 +211,45 @@ describe('RuntimeWorkflowDetail — operator cleanup', () => {
     expect(await screen.findByRole('button', { name: 'Abort now (skip cleanup) MIX-20261007-001' })).toBeEnabled();
   });
 });
+
+describe('RuntimeWorkflowDetail: Why?', () => {
+  const found = (title: string, runs: { id: string; label: string }[] = []) => ({
+    checkedAt: '2026-08-27T00:00:00Z',
+    findings: [{ code: 'unclaimed' as const, stepInstanceId: 'si1', stepName: 'Fill Details', title, details: [], suggestions: [], since: null, until: null, values: [], errorText: null, runs }],
+  });
+
+  it('a viewer can ask about the run and about unfinished and failed steps, not finished ones', async () => {
+    setPrincipal([]);
+    vi.mocked(api.runtimeWorkflows.live).mockResolvedValue({ ...DETAIL, steps: [
+      DETAIL.steps[0],
+      { ...DETAIL.steps[1], id: 'si3', stepName: 'Done Step', state: 'COMPLETED', assignment: null },
+      { ...DETAIL.steps[1], id: 'si4', stepName: 'Bad Step', state: 'ERRORED', error: 'x', assignment: null },
+    ] });
+    render(<RuntimeWorkflowDetail />);
+    expect(await screen.findByRole('button', { name: 'Why? MIX-20261007-001' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Why? Fill Details' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Why? Bad Step' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Why? Done Step' })).toBeNull();
+  });
+
+  it('opens one panel at a time, keeps it over a refresh, and opens a run it names', async () => {
+    const why = vi.spyOn(api.runtimeWorkflows, 'why').mockImplementation(async (_id, step) => found(step ? 'Step cause' : 'Run cause', [{ id: 'rw2', label: 'RW-2' }]));
+    const pause = vi.spyOn(api.runtimeWorkflows, 'pause').mockResolvedValue({ ok: true });
+    render(<RuntimeWorkflowDetail />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Why? Fill Details' }));
+    expect(await screen.findByText('Step cause')).toBeInTheDocument();
+    expect(why).toHaveBeenCalledWith('rw1', 'si1');
+    // Pause refreshes the view the way the poll does.
+    const before = vi.mocked(api.runtimeWorkflows.live).mock.calls.length;
+    await userEvent.click(screen.getByRole('button', { name: 'Pause MIX-20261007-001' }));
+    await waitFor(() => expect(pause).toHaveBeenCalled());
+    await waitFor(() => expect(vi.mocked(api.runtimeWorkflows.live).mock.calls.length).toBeGreaterThan(before));
+    expect(screen.getByText('Step cause')).toBeInTheDocument();
+    expect(why).toHaveBeenCalledTimes(1);
+    await userEvent.click(screen.getByRole('button', { name: 'Why? MIX-20261007-001' }));
+    expect(await screen.findByText('Run cause')).toBeInTheDocument();
+    expect(screen.queryByText('Step cause')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Open RW-2' }));
+    expect(useSelectionStore.getState().selectedRuntimeWorkflowId).toBe('rw2');
+  });
+});

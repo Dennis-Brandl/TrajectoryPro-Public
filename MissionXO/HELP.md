@@ -50,6 +50,12 @@ Select a run to see its steps, its step log, its starting parameters, shared sta
 
 If the connection drops, a banner reads **Not connected — last updated hh:mm**. The screen then shows the last information XO received. It catches up on its own when the connection returns.
 
+## Why is it waiting?
+
+Press **Why?** under the run's name, or on a step that is not finished or that failed. XO then says in plain words what it is waiting on or why it failed, the facts behind that, and what can be done about it. If another run is the cause, **Open** takes you to it. Press **Check again** for a fresh answer.
+
+**Why?** only explains and never changes anything, so it also works where the work center is **View only**. Some of the advice names a button that is in Mission Commander.
+
 ## Pausing, stopping and aborting
 
 A selected run has a bar of controls. A button is greyed out when it does not apply to the run's current state.

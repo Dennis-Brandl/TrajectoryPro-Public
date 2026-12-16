@@ -21,7 +21,7 @@
 // summary (engine wording, kept for logs and tests — the panes toast their own copy, D24) while
 // the Phase 6 controls keep answering a bare `{ ok: true }`.
 import type { ResourceVerb } from './shared-state-bodies';
-import type { ControlActor } from 'mission-control-db';
+import type { ActionCheck, ControlActor } from 'mission-control-db';
 
 export class EngineUnavailableError extends Error {}
 
@@ -34,8 +34,10 @@ export type InstanceResourceVerbBody = { resourceKey: string; holderId?: number;
 export type WorkCenterValueBody = { propertyName: string; entryName: string; value: string; actorUserId: string };
 export type InstanceValueBody = { specOid?: string; key: string; value: string; actorUserId: string };
 
-async function engineFetch(path: string, body?: unknown): Promise<Response> {
-  const baseUrl = process.env.ENGINE_BASE_URL || 'http://127.0.0.1:3006';
+const engineBaseUrl = (): string => process.env.ENGINE_BASE_URL || 'http://127.0.0.1:3006';
+
+async function engineFetch(path: string, body?: unknown, timeoutMs?: number): Promise<Response> {
+  const baseUrl = engineBaseUrl();
   const token = process.env.ENGINE_INTERNAL_TOKEN ?? '';
   try {
     return await fetch(`${baseUrl}${path}`, {
@@ -45,6 +47,7 @@ async function engineFetch(path: string, body?: unknown): Promise<Response> {
         ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
       },
       ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+      ...(timeoutMs !== undefined ? { signal: AbortSignal.timeout(timeoutMs) } : {}),
     });
   } catch (err) {
     throw new EngineUnavailableError(err instanceof Error ? err.message : String(err));
@@ -105,3 +108,26 @@ export const engineSetInstanceValue = (instanceId: string, body: InstanceValueBo
 // Spec 2026-10-13 §5.2: force a waiting gate. The engine re-checks state under the instance lock.
 export const engineForceComplete = (instanceId: string, stepInstanceId: string, body: { actorUserId: string; reason: string }): Promise<EngineVerbResult> =>
   engineVerb(`/internal/instances/${instanceId}/steps/${stepInstanceId}/force-complete`, body);
+
+// Spec 2026-12-15 (the Why? button): both are bounded and neither throws, so an engine that is
+// down or slow still leaves the facts from the database to show.
+const WHY_TIMEOUT_MS = 4_000;
+
+export async function engineHealthy(): Promise<boolean> {
+  try {
+    return (await fetch(`${engineBaseUrl()}/health`, { signal: AbortSignal.timeout(WHY_TIMEOUT_MS) })).ok;
+  } catch {
+    return false;
+  }
+}
+
+/** What the engine found at a waiting step's action server; null when the engine gave no answer. */
+export async function engineCheckAction(instanceId: string, stepInstanceId: string): Promise<ActionCheck | null> {
+  try {
+    const res = await engineFetch(`/internal/instances/${instanceId}/steps/${stepInstanceId}/check-action`, undefined, WHY_TIMEOUT_MS);
+    if (!res.ok) return null;
+    return ((await res.json()) as { check?: ActionCheck }).check ?? null;
+  } catch {
+    return null;
+  }
+}

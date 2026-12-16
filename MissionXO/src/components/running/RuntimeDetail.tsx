@@ -25,6 +25,8 @@ import { AssignClaimDialog } from '@/components/runtime/AssignClaimDialog';
 import { RuntimeDiagramCard } from '@/components/runtime/RuntimeDiagramCard';
 import { RuntimeStatusBadge } from '@/components/runtime/RuntimeStatusBadge';
 import { SignaturesSection } from '@/components/runtime/SignaturesSection';
+import { WhyButton } from '@/components/runtime/WhyButton';
+import { WhyPanel } from '@/components/runtime/WhyPanel';
 import { RUNTIME_TERMINAL } from '@/lib/runtime-status';
 import { useMeStore } from '~/stores/meStore';
 import { useLayout } from '~/lib/layout';
@@ -76,6 +78,7 @@ export function RuntimeDetail({ runtimeId }: { runtimeId: string }) {
   const [forceFor, setForceFor] = useState<RuntimeLiveStep | null>(null);
   const [diagramOpen, setDiagramOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [whyFor, setWhyFor] = useState<string | null>(null); // the run's or the step's id
   const assigned = useRef(false);
 
   const toList = () => { void navigate({ to: '/wc/$wcId/running', params: { wcId: wc.id } }); };
@@ -105,6 +108,14 @@ export function RuntimeDetail({ runtimeId }: { runtimeId: string }) {
   const canAct = wc.mode === 'full' && !offline;
   const startedAt = formatStarted(s.startedAt);
   const terminal = RUNTIME_TERMINAL.has(s.status);
+
+  const touch = layout === 'desktop' ? undefined : 'min-h-11';
+  const toggleWhy = (key: string) => setWhyFor((open) => (open === key ? null : key));
+  const whyPanel = whyFor !== null && (
+    <WhyPanel key={whyFor} load={() => runtimeWorkflows.why(s.id, whyFor === s.id ? undefined : whyFor)}
+      onOpenRun={(id) => { void navigate({ to: '/wc/$wcId/running/$runtimeId', params: { wcId: wc.id, runtimeId: id } }); }}
+      onClose={() => setWhyFor(null)} buttonClassName={touch} />
+  );
 
   const release = async () => {
     if (!releaseFor || busy) return;
@@ -143,11 +154,15 @@ export function RuntimeDetail({ runtimeId }: { runtimeId: string }) {
           </div>
           {!phone && controls(false)}
         </header>
+        {(!terminal || s.status === 'errored') && (
+          <WhyButton label={s.runtimeLabel} open={whyFor === s.id} onToggle={() => toggleWhy(s.id)} className={touch} />
+        )}
+        {whyFor === s.id && whyPanel}
 
         <StepList steps={detail.steps} runtimeTerminal={terminal} canAct={canAct} nowMs={nowMs}
           onAssign={(assignmentId, stepName) => setAssignFor({ assignmentId, stepName })}
           onForceRelease={(assignmentId, stepName) => setReleaseFor({ assignmentId, stepName })}
-          onForceComplete={setForceFor} />
+          onForceComplete={setForceFor} onWhy={toggleWhy} whyFor={whyFor} whyPanel={whyPanel} />
 
         {phone
           ? <Button type="button" variant="outline" className="min-h-12 w-full" onClick={() => setDiagramOpen(true)}>Diagram</Button>
